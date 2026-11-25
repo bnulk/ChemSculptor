@@ -3,7 +3,7 @@
 ## 当前版本
 
 ```text
-0.78.0
+0.79.0
 ```
 
 ## 文档维护原则
@@ -35,7 +35,7 @@ HANDOFF.md
 
 ```text
 Release 构建：0 警告，0 错误
-测试：323/323 通过
+测试：343/343 通过
 真实 Gaussian 16：3/3 通过
 真实 Gaussian opt freq：1/1 通过
 真实 Gaussian O2 稳定性修正：1/1 通过
@@ -108,15 +108,21 @@ ChemSculptor.Reporting
 ```
 
 全过程档案规范已经冻结，根工作流持久化证据账本、作业完整清单、
-阶段/作业因果关系图和全过程产物发现快照已经实现。
+阶段/作业因果关系图、全过程产物发现快照和经 SHA-256 校验的完整文件
+清单已经实现。
 账本按 RootWorkflowId 保存阶段、作业尝试和状态，服务重启后可以
 恢复全部已登记索引；仓储可以读取 manifest、发现缺失和孤立作业，并把
 科学成果、科学点和来源作业关联起来。因果关系图只依据账本和作业清单，
 记录阶段包含、阶段声明顺序、作业派生和作业恢复关系，并持久化为
 `workflow-runs/<RootWorkflowId>/causality.json`。产物发现按完整作业
 清单建立 `workflow-runs/<RootWorkflowId>/artifacts-discovery.json`，
-登记文件角色、必要性、存在状态和安全问题，并汇总显式排除项。
-文件复制、SHA-256 清单、成果包组装和客户端下载尚未实现。
+登记文件角色、必要性、存在状态和安全问题，并汇总显式排除项。文件清单
+以发现快照为输入重新读取服务器文件，记录稳定包内路径、媒体类型、长度、
+双通道 SHA-256、来源、必要性和下载许可，写入
+`workflow-runs/<RootWorkflowId>/artifacts-manifest.json`；复核入口可以
+同时检查服务器作业目录和已有包根目录，发现文件缺失、内容修改、路径越界
+和未登记的额外文件。
+文件复制、成果包组装和客户端下载尚未实现。
 当前客户端“保存”仍以最终科学点成果包和最新作业入口为主。
 
 依赖原则：
@@ -310,11 +316,18 @@ WinForms 已按清单保存完整成果包
 全过程档案第 4 步统一成果包范围契约已实现
 全过程档案第 5 步阶段与作业因果关系图已实现
 全过程档案第 6 步全过程产物发现快照已实现
+全过程档案第 7 步服务端完整文件清单和 SHA-256 复核已实现
 当前保存入口仍以最新作业和最终科学点成果包为主
 作业清单同时保留展示筛选结果和完整审计结果
 因果关系图包含完整作业清单，不使用界面展示筛选条件
 因果关系图不按时间戳猜测因果，不读取计算输出文件
 产物发现快照只登记文件及其状态，不复制文件，也不计算 SHA-256
+文件清单重新读取发现快照中的 Present 项并计算稳定双通道 SHA-256
+清单复核同时比对服务器作业目录和可选包根目录
+包复核会检测缺失、内容修改、路径越界和未进入清单的额外文件
+必要文件失败为 Error，可选文件失败为 Warning
+NotExpected 的必填项不降低完整性，Present 但实际缺失仍使清单不完整
+下载许可在每次复核中重新推导，不信任持久化 JSON
 scratch、缓存、临时文件和零字节控制流显式记录到排除汇总
 未分类持久化文件进入 Other，不会被静默忽略
 发现快照使用 Present，不提前冒充最终 manifest.json 的 Included
@@ -331,7 +344,7 @@ scratch、缓存、临时文件和零字节控制流显式记录到排除汇总
 第 4 步：报告包范围契约扩展已完成
 第 5 步：阶段与作业因果关系已完成
 第 6 步：全过程产物发现策略已完成
-第 7 步：完整文件清单和 SHA-256 尚未实现
+第 7 步：完整文件清单和 SHA-256 已完成
 第 8 步：全过程证据快照尚未实现
 第 9 步：通用报告章节提供者尚未实现
 第 10 步：确定性 Markdown 渲染尚未实现
@@ -457,8 +470,36 @@ JSON 使用临时文件原子替换；服务重启后仍可读取最近快照
 不组装档案包、不改 API、WinForms 或报告层
 ```
 
-下一步尚未自动执行；若继续全过程档案包，第 7 步是完整文件清单和
-SHA-256 摘要。
+第 7 步已完成：
+
+```text
+新增 CalculationWorkflowArtifactManifest 及文件条目、排除、问题、
+汇总和复核模型
+新增 CalculationWorkflowArtifactManifestPolicy 状态映射与安全路径策略
+新增 ICalculationWorkflowArtifactManifestRepository
+新增 FileCalculationWorkflowArtifactManifestRepository
+清单固定写入 workflow-runs/<RootWorkflowId>/artifacts-manifest.json
+以最新产物发现快照为输入，重新读取服务器文件而不是信任发现阶段元数据
+每个文件记录 ArtifactId、阶段、作业尝试、LogicalPath、PackagePath、
+Role、SourceType、SourceReferenceId、MediaType、Status、Length、
+Sha256、RequiredForCompleteness、Reproducible、IsDownloadAllowed
+包内路径固定为
+process/stages/{Order}-{StageId}/jobs/attempt-{Attempt}_{JobId}/{LogicalPath}
+使用读取前后长度、时间戳检查加两次 SHA-256 的双通道稳定摘要
+必要文件失败为 Error，可选文件失败为 Warning
+NotExpected 的必填项不降低完整性，Present 但实际缺失仍使清单不完整
+检测重复 ArtifactId、空 ArtifactId、重复 PackagePath 和非法 SHA-256
+拒绝绝对路径、目录穿越、空路径段、非法字符、Windows 保留名和重解析点
+VerifyAsync 同时复核服务器作业目录和可选包根目录
+包复核检测文件缺失、内容修改、路径越界和未进入清单的额外文件
+下载许可在本次复核中重新推导，不信任持久化 JSON
+JSON 使用临时文件原子替换，文件、问题和汇总确定性排序
+新增 20 项测试和第 7 步教程
+本阶段不复制文件、不生成包内 manifest.json 或 checksums.sha256、
+不组装成果包、不改 API、WinForms 或报告层
+```
+
+第 7 步完成后，第 8 步是全过程证据快照。
 
 计算成果包与报告生成层：
 
@@ -638,6 +679,7 @@ docs/Tutorials/Oxygen-End-to-End-Tutorial.md
 docs/Tutorials/Report-Package-Step-00-Contracts-Tutorial.md
 docs/Tutorials/Calculation-Run-Archive-Step-05-Causality-Tutorial.md
 docs/Tutorials/Calculation-Run-Archive-Step-06-Artifact-Discovery-Tutorial.md
+docs/Tutorials/Calculation-Run-Archive-Step-07-Artifact-Manifest-Tutorial.md
 docs/Calculation-Run-Archive-Package-Spec.md
 docs/Coding-Conventions.md
 ```

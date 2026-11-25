@@ -52,6 +52,10 @@ public static class CalculationWorkspacePaths
     public const string WorkflowArtifactDiscoveryFileName =
         "artifacts-discovery.json";
 
+    /// <summary>根工作流服务端已验证文件清单文件名称。</summary>
+    public const string WorkflowArtifactManifestFileName =
+        "artifacts-manifest.json";
+
     /// <summary>根工作流证据账本写入时的临时文件后缀。</summary>
     public const string JsonTemporaryFileSuffix = ".tmp";
 }

@@ -33,6 +33,9 @@ public static class AgentServiceRegistration
             ICalculationWorkflowArtifactDiscoveryRepository,
             FileCalculationWorkflowArtifactDiscoveryRepository>(services);
         ServiceCollectionServiceExtensions.AddSingleton<
+            ICalculationWorkflowArtifactManifestRepository,
+            FileCalculationWorkflowArtifactManifestRepository>(services);
+        ServiceCollectionServiceExtensions.AddSingleton<
             IScientificWorkflowInventoryService,
             ScientificWorkflowInventoryService>(services);
         ServiceCollectionServiceExtensions.AddSingleton<ITaskInterpreter, RuleBasedTaskInterpreter>(

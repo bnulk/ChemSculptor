@@ -116,6 +116,16 @@ public sealed class WorkspaceManager : ICalculationWorkspace
                 .WorkflowArtifactDiscoveryFileName);
     }
 
+    /// <summary>获取根工作流服务端已验证文件清单路径。</summary>
+    public string GetWorkflowRunArtifactManifestPath(
+        string rootWorkflowId)
+    {
+        return Path.Combine(
+            GetWorkflowRunDirectory(rootWorkflowId),
+            CalculationWorkspacePaths
+                .WorkflowArtifactManifestFileName);
+    }
+
     /// <summary>获取输入目录。</summary>
     public string GetInputDirectory(string jobId)
     {

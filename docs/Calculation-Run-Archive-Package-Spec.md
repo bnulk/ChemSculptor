@@ -1067,5 +1067,102 @@ JSON 使用临时文件原子替换，服务重启后可读取
 不接入 API、WinForms 或 Markdown 报告
 ```
 
-第 7 步以本快照为输入，生成经过长度与 SHA-256 校验的最终文件清单，
-再为成果包组装提供正式输入。
+## 24. 第 7 步实现状态
+
+第 7 步“完整文件清单和 SHA-256 校验”已经实现：
+
+```text
+新增 CalculationWorkflowArtifactManifest 及文件条目、排除、问题和汇总模型
+新增 CalculationWorkflowArtifactManifestPolicy 状态映射与安全路径策略
+新增 ICalculationWorkflowArtifactManifestRepository
+新增 FileCalculationWorkflowArtifactManifestRepository
+清单固定写入 workflow-runs/<RootWorkflowId>/artifacts-manifest.json
+以最新产物发现快照为输入，重新读取服务器文件
+文件按阶段、作业、逻辑路径和 ArtifactId 确定性排序
+JSON 使用 camelCase、字符串枚举和临时文件原子替换
+```
+
+每个文件记录：
+
+```text
+ArtifactId
+StageId / StageOrder
+CalculationJobId / AttemptNumber
+LogicalPath / PackagePath
+Role
+SourceType / SourceReferenceId
+MediaType
+Status
+Length
+Sha256
+RequiredForCompleteness
+Reproducible
+IsDownloadAllowed
+Message
+```
+
+包内路径不包含服务器绝对路径：
+
+```text
+process/stages/{StageOrder:00}-{StageId}/jobs/
+attempt-{AttemptNumber:00}_{JobId}/{LogicalPath}
+```
+
+清单状态：
+
+```text
+VerifiedForAssembly
+ExcludedByPolicy
+NotExpected
+Missing
+Unreadable
+HashMismatch
+SecurityRejected
+```
+
+必要文件未通过校验产生 `Error` 并使 `IsComplete = false`；可选文件缺失
+或失败只产生 `Warning`；必填项状态为 `NotExpected` 时不降低完整性；
+发现阶段标记为 `Present` 但复核时实际缺失，仍然使清单不完整。
+
+`VerifyAsync` 复核三层内容：
+
+```text
+已保存清单与请求根工作流是否一致
+服务器作业目录中的文件是否仍存在且长度、SHA-256 一致
+可选包根目录中的文件是否与清单一致，并扫描未进入清单的额外普通文件
+```
+
+安全性：
+
+```text
+拒绝绝对路径、卷标识、目录穿越和空路径段
+拒绝跨平台非法字符、以点或空格结尾的路径段
+拒绝 Windows 保留设备名
+逐级拒绝符号链接和 Windows 重解析点
+包根目录本身是重解析点时拒绝复核
+服务器绝对路径不进入清单
+```
+
+稳定性：
+
+```text
+读取前后检查长度和最后写入时间
+连续计算两次 SHA-256 并比较
+读取期间文件消失或变化时产生 changed_during_read 或对应问题码
+下载许可在本次复核中重新推导，不信任持久化 JSON
+```
+
+本步边界：
+
+```text
+不复制文件
+不生成包内 manifest.json
+不生成 checksums.sha256
+不组装档案目录或压缩包
+不接入 API、WinForms 或 Markdown 报告
+不修改科学点集合语义
+```
+
+第 8 步以本清单中的 `VerifiedForAssembly` 项为输入，构建全过程证据快照。
+文件复制、包内 `manifest.json`、`checksums.sha256` 和成果包组装仍属于
+后续步骤。

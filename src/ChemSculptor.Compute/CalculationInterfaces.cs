@@ -194,6 +194,9 @@ public interface ICalculationWorkspace
     /// <summary>获取根工作流全过程产物发现快照路径。</summary>
     string GetWorkflowRunArtifactDiscoveryPath(string rootWorkflowId);
 
+    /// <summary>获取根工作流服务端已验证文件清单路径。</summary>
+    string GetWorkflowRunArtifactManifestPath(string rootWorkflowId);
+
     /// <summary>获取程序输出文件路径。</summary>
     string GetJobOutputPath(string jobId);
 
@@ -317,6 +320,29 @@ public interface ICalculationWorkflowArtifactDiscoveryRepository
     /// <summary>读取最近一次产物发现快照；不存在时返回 null。</summary>
     Task<CalculationWorkflowArtifactDiscoverySnapshot?> GetAsync(
         string rootWorkflowId,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// 根工作流服务端已验证文件清单接口。
+/// 负责读取产物发现快照、重新读取文件并计算稳定 SHA-256；不复制文件。
+/// </summary>
+public interface ICalculationWorkflowArtifactManifestRepository
+{
+    /// <summary>根据最近一次产物发现快照建立并保存服务端已验证清单。</summary>
+    Task<CalculationWorkflowArtifactManifest> BuildAsync(
+        string rootWorkflowId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>读取最近一次服务端已验证清单；不存在时返回 null。</summary>
+    Task<CalculationWorkflowArtifactManifest?> GetAsync(
+        string rootWorkflowId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>复核清单、服务器文件和可选的已有包根目录。</summary>
+    Task<CalculationWorkflowArtifactManifestVerification> VerifyAsync(
+        string rootWorkflowId,
+        string? packageRootDirectory = null,
         CancellationToken cancellationToken = default);
 }
 

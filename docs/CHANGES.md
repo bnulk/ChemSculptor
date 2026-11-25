@@ -5,6 +5,273 @@
 
 ---
 
+## v0.79.0（2026-11-25）：全过程服务端完整文件清单与 SHA-256 复核
+
+### 版本
+
+- 当前版本：`0.79.0`
+- 日期：`2026-11-25`
+- 版本类型：新增功能
+
+### 改动目的
+
+实现全过程计算档案包第 7 步。以第 6 步产物发现快照为输入，重新读取
+服务器作业目录中的文件，为每个文件记录阶段、作业尝试、角色、相对路径、
+包内路径、大小、媒体类型、SHA-256、来源、必要性和下载许可，形成可持久化、
+可复核的服务端完整文件清单。
+
+本步只建立和复核清单，不复制文件，不生成包内 `manifest.json` 或
+`checksums.sha256`，也不组装成果包。
+
+前置阶段教程：
+
+```text
+docs/Tutorials/Calculation-Run-Archive-Step-06-Artifact-Discovery-Tutorial.md
+```
+
+### 核心原则
+
+```text
+发现快照只说明文件存在，清单才说明文件已通过长度和摘要校验
+清单重新读取服务器文件，不信任发现阶段的长度和状态
+必要文件失败是错误，可选文件失败只是警告
+NotExpected 的必要项不降低完整性
+Present 但文件实际缺失仍使清单不完整
+包内路径由阶段、作业尝试和逻辑路径确定性生成
+下载许可在本次复核中重新推导，不信任持久化 JSON
+路径越界、重解析点和未登记的包内文件都必须显式报告
+```
+
+### 新增文件
+
+```text
+src/ChemSculptor.Compute/CalculationWorkflowArtifactManifestModels.cs
+src/ChemSculptor.Compute/CalculationWorkflowArtifactManifestPolicy.cs
+src/ChemSculptor.Compute/FileCalculationWorkflowArtifactManifestRepository.cs
+tests/ChemSculptor.Core.Tests/CalculationWorkflowArtifactManifestTests.cs
+docs/Tutorials/Calculation-Run-Archive-Step-07-Artifact-Manifest-Tutorial.md
+```
+
+### 扩展文件
+
+```text
+src/ChemSculptor.Compute/CalculationInterfaces.cs
+src/ChemSculptor.Compute/CalculationWorkspacePaths.cs
+src/ChemSculptor.Compute/WorkspaceManager.cs
+src/ChemSculptor.Agent/AgentServiceRegistration.cs
+```
+
+### 清单模型
+
+`CalculationWorkflowArtifactManifest` 保存：
+
+```text
+SchemaVersion
+PolicyVersion
+RootWorkflowId
+SourceDiscoveryCapturedAt
+CapturedAt
+Files
+Exclusions
+Issues
+Summary
+```
+
+每个文件条目保存：
+
+```text
+ArtifactId
+StageId / StageOrder
+CalculationJobId / AttemptNumber
+LogicalPath / PackagePath
+Role
+SourceType / SourceReferenceId
+MediaType
+Status
+Length
+Sha256
+RequiredForCompleteness
+Reproducible
+IsDownloadAllowed
+Message
+```
+
+持久化路径固定为：
+
+```text
+workflow-runs/<RootWorkflowId>/artifacts-manifest.json
+```
+
+### 包内路径
+
+包内路径不再依赖服务器绝对路径，而是由稳定字段生成：
+
+```text
+process/stages/{StageOrder:00}-{StageId}/jobs/
+attempt-{AttemptNumber:00}_{JobId}/{LogicalPath}
+```
+
+阶段标识、作业标识和逻辑路径都要先通过跨平台路径安全校验，否则该文件
+进入安全拒绝状态。
+
+### 清单状态
+
+```text
+VerifiedForAssembly
+  通过路径、长度和 SHA-256 校验，可进入后续组装
+
+ExcludedByPolicy
+  按临时文件、缓存或零字节标准流规则排除
+
+NotExpected
+  按当前作业状态不应产生该文件
+
+Missing
+  规则要求该文件，但服务器上不存在
+
+Unreadable
+  文件存在，但无法稳定读取或不是普通文件
+
+HashMismatch
+  长度或内容摘要与预期不一致
+
+SecurityRejected
+  路径越界、绝对路径、链接穿越或其它安全规则拒绝
+```
+
+问题严重级别为 `Info`、`Warning`、`Error`。必要文件未通过校验产生
+`Error`，可选文件缺失或失败产生 `Warning`。
+
+### 稳定双通道摘要
+
+每个待验证文件执行两遍 SHA-256：
+
+```text
+读取前记录长度和最后写入时间
+第一遍计算 SHA-256
+再次检查长度、时间戳和存在性
+第二遍计算 SHA-256
+两次摘要和元数据都一致才标记 VerifiedForAssembly
+```
+
+读取期间文件被删除、被改写或长度变化时，产生
+`artifacts.manifest.file.changed_during_read` 或对应问题码，而不是把
+不稳定摘要写入清单。
+
+### 复核入口
+
+`ICalculationWorkflowArtifactManifestRepository` 提供三个入口：
+
+```csharp
+Task<CalculationWorkflowArtifactManifest> BuildAsync(
+    string rootWorkflowId,
+    CancellationToken cancellationToken = default);
+
+Task<CalculationWorkflowArtifactManifest?> GetAsync(
+    string rootWorkflowId,
+    CancellationToken cancellationToken = default);
+
+Task<CalculationWorkflowArtifactManifestVerification> VerifyAsync(
+    string rootWorkflowId,
+    string? packageRootDirectory = null,
+    CancellationToken cancellationToken = default);
+```
+
+- `BuildAsync` 读取最近一次产物发现快照，重新读取服务器文件并建立清单。
+- `GetAsync` 读取已保存清单；不存在时返回 `null`。
+- `VerifyAsync` 复核清单、服务器作业目录，以及调用方提供的可选包根目录。
+
+不给包根目录时，只复核服务器文件；提供包根目录时，逐文件比对包内文件
+的长度和 SHA-256，并额外扫描包根目录中未进入清单的普通文件。
+
+### 完整性与下载许可
+
+```text
+必要文件缺失、不可读、摘要不一致或被安全拒绝
+  → Error，IsComplete = false
+
+可选文件缺失或失败
+  → Warning，不阻止清单完整
+
+必填项状态为 NotExpected
+  → 不降低完整性
+
+包复核请求存在
+  → 包内文件也必须通过校验，逐文件下载许可才为 true
+
+包复核请求不存在
+  → 下载许可只取决于服务器文件复核结果
+```
+
+`VerifyAsync` 会重新推导下载许可，不采用清单 JSON 中持久化的布尔值，
+避免被篡改的清单伪造下载权限。
+
+### 安全规则
+
+```text
+拒绝绝对路径和卷标识
+拒绝目录穿越、空路径段和当前/上级目录段
+拒绝跨平台非法字符、以点或空格结尾的路径段
+拒绝 Windows 保留设备名
+逐级拒绝符号链接和 Windows 重解析点
+包内路径必须仍位于包根目录内
+包根目录本身是重解析点时拒绝复核
+服务器绝对路径不进入清单
+```
+
+### 确定性和持久化
+
+```text
+文件按阶段、作业、逻辑路径和 ArtifactId 排序
+问题按问题码、阶段、作业和逻辑路径排序
+包内额外文件按 PackagePath 排序
+JSON 使用 camelCase 和字符串枚举
+先写入临时文件再原子替换 artifacts-manifest.json
+服务重启后可通过新仓储实例读取最近清单
+```
+
+### 验证
+
+```text
+Release 构建：0 警告，0 错误
+Core 测试：343/343 通过
+新增 20 项测试覆盖：
+  多文件清单记录角色、媒体类型、必要性、路径和稳定摘要
+  必要文件删除后清单不完整
+  必要项 NotExpected 不降低完整性，Present 但缺失仍不完整
+  文件长度变化和同长度内容修改被拒绝
+  不安全逻辑路径被拒绝
+  重解析点保留精确问题码
+  可选文件缺失只产生警告
+  包内文件与服务器文件一致时复核通过
+  包文件缺失、同长度修改使用稳定问题码
+  包内额外文件被报告且路径不以斜杠开头
+  重复 ArtifactId 和重复 PackagePath 被拒绝
+  空 SHA 和空 ArtifactId 不读取源文件即可失败
+  被篡改的安全包内路径无法通过一致性检查
+  伪造的持久化下载许可不被信任
+```
+
+### 边界
+
+```text
+不复制文件
+不生成包内 manifest.json
+不生成 checksums.sha256
+不组装 zip 或目录成果包
+不接入 API、WinForms 或 Markdown 报告
+不修改科学点集合语义
+不开始第 8 步
+```
+
+### 教程
+
+```text
+docs/Tutorials/Calculation-Run-Archive-Step-07-Artifact-Manifest-Tutorial.md
+```
+
+---
+
 ## v0.78.0（2026-11-18）：全过程产物发现快照
 
 ### 版本

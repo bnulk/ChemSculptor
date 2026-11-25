@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-全过程计算档案包第 6 步已完成。
+全过程计算档案包第 7 步已完成。
 
 ```text
 已冻结 Calculation Run Archive Package 规范
@@ -128,6 +128,33 @@ JSON 临时文件原子替换，服务重启后可读取
 新增 6 项测试和第 6 步教程
 本阶段不复制文件、不计算 SHA-256、不生成最终 manifest/checksums、
 不组装档案包、不改 API、WinForms 和报告层
+```
+
+第 7 步服务端完整文件清单和 SHA-256 复核已完成：
+
+```text
+新增 CalculationWorkflowArtifactManifest、文件条目、排除、问题汇总和复核模型
+新增 CalculationWorkflowArtifactManifestPolicy 状态映射与安全路径策略
+新增 ICalculationWorkflowArtifactManifestRepository
+新增 FileCalculationWorkflowArtifactManifestRepository
+清单固定写入 workflow-runs/<RootWorkflowId>/artifacts-manifest.json
+以最新产物发现快照为输入，重新读取服务器文件
+每个文件记录阶段、作业、逻辑路径、包内路径、角色、来源、媒体类型、
+长度、SHA-256、是否必要、可否复现和是否允许下载
+包内路径固定为
+process/stages/{Order}-{StageId}/jobs/attempt-{Attempt}_{JobId}/{LogicalPath}
+使用读取前后长度和时间戳检查，加两次 SHA-256 的双通道稳定摘要
+必要文件失败产生 Error，可选文件失败产生 Warning
+NotExpected 的必要项不降低完整性，Present 但实际缺失仍不完整
+检测重复 ArtifactId、空 ArtifactId、重复 PackagePath 和非法 SHA-256
+拒绝绝对路径、目录穿越、空段、非法字符、Windows 保留名和重解析点
+VerifyAsync 同时复核服务器作业目录和可选包根目录
+包复核检测缺失、内容修改、路径越界和未进入清单的额外文件
+下载许可在本次复核中重新推导，不信任持久化 JSON
+文件、问题和汇总确定性排序，JSON 临时文件原子替换
+新增 20 项测试和第 7 步教程
+本阶段不复制文件、不生成包内 manifest.json/checksums.sha256、不组装成果包、
+不改 API、WinForms 或报告层
 ```
 
 计算成果包与报告生成层第 0 步已完成。
@@ -268,22 +295,23 @@ NTO 当前只支持 Gaussian TDDFT 源结果
 报告层只完成第 0 步契约和统一包范围
 证据快照尚未读取 ScientificData 仓储
 报告文档尚未渲染为 Markdown
-成果包清单当前只定义数据结构，不执行文件发现和 SHA-256 计算
+报告层成果包清单当前只定义数据结构，不执行文件发现和 SHA-256 计算
 Api 和 WinForms 尚未接入新报告层
-全过程档案第 1 至 6 步已完成
+全过程档案第 1 至 7 步已完成
 当前保存仍以最新作业和最终科学点成果包为主
 作业清单已支持完整枚举和筛选
 科学成果、科学点、来源作业和运行目录的缺失关联审计已实现
 阶段与作业因果关系图已实现
 全过程产物发现快照、排除汇总和安全路径检查已实现
-全过程文件复制、SHA-256 清单、组装和下载尚未实现
+全过程服务端完整文件清单、稳定 SHA-256 和包根目录双向复核已实现
+全过程文件复制、成果包组装和客户端下载尚未实现
 ```
 
 ## 验证结果
 
 ```text
 Release 构建：0 警告，0 错误
-测试：323/323 通过
+测试：343/343 通过
 真实 Gaussian 16：3/3 通过
 真实 Gaussian opt freq：1/1 通过
 真实 Gaussian O2 稳定性修正：1/1 通过
@@ -304,29 +332,29 @@ Release 构建：0 警告，0 错误
 尚未使用真实 Gaussian 验证冻结非氢原子的优化输入和位移检查
 尚未完成优化成果包下载和客户端科学摘要闭环
 尚未实现 ReportEvidenceSnapshotBuilder
-尚未实现报告文件清单和 SHA-256 校验
+尚未实现报告层成果包文件清单和 SHA-256 校验
 尚未实现通用章节提供者
 尚未实现确定性 Markdown 渲染器
 尚未实现成果包组装器
 尚未接入成果包 API 和客户端保存
 尚未以吸收光谱和 NTO 作为内容提供者验收通用层
-尚未实现全过程 manifest.json 与 checksums.sha256
+尚未生成包内 manifest.json 与 checksums.sha256
 尚未实现全过程档案 API 和客户端下载
 ```
 
 ## 下一步精确任务
 
-下一步精确任务：等待用户确认是否进入全过程档案第 7 步。
+下一步精确任务：等待用户确认是否进入全过程档案第 8 步。
 
 ```text
-第 7 步目标：把 artifacts-discovery.json 中的 Present 项转换为最终
-文件清单，计算 SHA-256，校验长度，并生成 checksums.sha256 的基础数据。
-必须保持发现项与最终清单项的可追溯关系，不能把发现阶段的 Present
-直接改写成已归档的 Included。
-当前第 6 步已完成，不在未确认前继续修改报告层或文件组装层。
+第 8 步目标：以 artifacts-manifest.json 中的已验证文件为输入，构建
+全过程证据快照，把科学点集合、阶段/作业因果关系、产物清单、排除项和
+问题汇总收敛为不可变证据视图。
+证据快照只读取已验证清单，不重新发现文件，不复制文件，不组装成果包。
+当前第 7 步已完成，不在未确认前继续修改报告层、文件组装层或客户端。
 ```
 
-第 6 步产物发现完成后，再按用户指定推进文件清单、档案组装和客户端下载。
+第 7 步清单完成后，再按用户指定推进证据快照、档案组装和客户端下载。
 
 历史阶段建议：
 
@@ -372,6 +400,24 @@ conversation.txt 是客户端会话记录
 ```text
 docs/PROJECT_STATE.md
 docs/CHANGES.md
+docs/HANDOFF.md
+```
+
+## 本次全过程档案第 7 步关联文件
+
+```text
+src/ChemSculptor.Compute/CalculationWorkflowArtifactManifestModels.cs
+src/ChemSculptor.Compute/CalculationWorkflowArtifactManifestPolicy.cs
+src/ChemSculptor.Compute/FileCalculationWorkflowArtifactManifestRepository.cs
+src/ChemSculptor.Compute/CalculationInterfaces.cs
+src/ChemSculptor.Compute/CalculationWorkspacePaths.cs
+src/ChemSculptor.Compute/WorkspaceManager.cs
+src/ChemSculptor.Agent/AgentServiceRegistration.cs
+tests/ChemSculptor.Core.Tests/CalculationWorkflowArtifactManifestTests.cs
+docs/Tutorials/Calculation-Run-Archive-Step-07-Artifact-Manifest-Tutorial.md
+docs/Calculation-Run-Archive-Package-Spec.md
+docs/CHANGES.md
+docs/PROJECT_STATE.md
 docs/HANDOFF.md
 ```
 
