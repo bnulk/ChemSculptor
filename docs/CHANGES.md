@@ -5,6 +5,233 @@
 
 ---
 
+## v0.80.0（2026-11-27）：全过程报告证据快照
+
+### 版本
+
+- 当前版本：`0.80.0`
+- 日期：`2026-11-27`
+- 版本类型：新增功能
+
+### 改动目的
+
+实现全过程计算档案包第 8 步。以已经保存的科学成果、根工作流证据账本、
+阶段/作业因果关系图和完整文件清单为输入，构建不可变、可重复计算的
+报告证据快照，为后续通用报告章节、Markdown 渲染和成果包组装提供唯一证据视图。
+
+本步只读取持久化证据，不重新发现文件，不重算文件 SHA-256，不复制文件，
+不渲染 Markdown，不组装成果包，也不持久化快照。
+
+前置阶段教程：
+
+```text
+docs/Tutorials/Calculation-Run-Archive-Step-07-Artifact-Manifest-Tutorial.md
+```
+
+### 核心原则
+
+```text
+证据快照只读取仓储中已保存的记录
+不调用发现、清单构建或清单复核来补充证据
+不扫描服务器作业目录
+不重新计算文件 SHA-256
+不重建因果关系图或文件清单
+相同证据必须生成相同快照标识和规范摘要
+科学成果缺失时仍可生成计算历史报告
+文件投影只包含 VerifiedForAssembly，但完整清单保留全部状态
+快照与请求、范围、元数据和仓储返回对象相互隔离
+```
+
+### 新增文件
+
+```text
+src/ChemSculptor.Reporting/IReportEvidenceSnapshotBuilder.cs
+src/ChemSculptor.Reporting/ReportEvidenceSnapshotBuilder.cs
+src/ChemSculptor.Reporting/ReportEvidenceSnapshotBuilder.Helpers.cs
+src/ChemSculptor.Reporting/ReportEvidenceSnapshotHasher.cs
+tests/ChemSculptor.Core.Tests/ReportEvidenceSnapshotBuilderTests.cs
+docs/Tutorials/Calculation-Run-Archive-Step-08-Evidence-Snapshot-Tutorial.md
+```
+
+### 扩展文件
+
+```text
+src/ChemSculptor.Reporting/ReportEvidenceSnapshot.cs
+src/ChemSculptor.Agent/AgentServiceRegistration.cs
+src/ChemSculptor.Agent/ChemSculptor.Agent.csproj
+```
+
+### 构建入口
+
+`IReportEvidenceSnapshotBuilder` 只暴露一个入口：
+
+```csharp
+Task<ReportEvidenceSnapshot> BuildAsync(
+    ReportPackageRequest request,
+    CancellationToken cancellationToken = default);
+```
+
+构建器按以下顺序确定证据范围：
+
+```text
+先从请求范围和请求 ResultId 确定科学成果标识
+读取已保存的科学成果，缺失时记录非阻塞问题
+从范围、科学点 Provenance 和已读取作业记录收集根工作流候选
+按 Ordinal 选择最小根标识
+读取该根的账本、因果关系图和文件清单
+补齐账本、关系图、清单和父作业引用到的全部作业记录
+根标识变化时重新冻结，最多迭代 64 轮直到稳定
+```
+
+### 快照模型
+
+`ReportEvidenceSnapshot` 新增并冻结：
+
+```text
+ScientificConclusionStatus
+HasCalculationHistory
+CalculationHistoryStatus
+WorkflowLedger
+Stages
+Causality
+ArtifactManifest
+Artifacts
+Jobs
+SourceFingerprints
+Issues
+Completeness
+CreatedAt
+SnapshotSha256
+SnapshotId
+```
+
+`ReportJobEvidence` 新增作业标识、全部稳定角色、阶段、父作业、尝试序号、
+清单状态、作业目录和运行目录，并保留作业、结果、验证和参数审计对象。
+
+`ReportArtifactEvidence` 从完整清单投影：
+
+```text
+ArtifactId
+StageId / StageOrder
+CalculationJobId / AttemptNumber
+Role
+RelativePath / PackagePath
+Length
+MediaType
+Sha256
+SourceType / SourceReferenceId
+RequiredForCompleteness
+Reproducible
+IsDownloadAllowed
+Status
+```
+
+### 科学成果缺失
+
+只要根工作流账本、因果关系图、文件清单或关联作业仍存在，就设置：
+
+```text
+HasCalculationHistory = true
+ScientificConclusionStatus = Incomplete
+CalculationHistoryStatus = Complete 或 Incomplete
+Completeness = Partial
+```
+
+科学成果缺失问题保留在 `Issues` 中，但不阻塞计算历史报告。只有既没有
+科学成果也没有任何计算历史时，整体完整性才为 `Insufficient`。
+
+### 文件清单投影
+
+`ArtifactManifest` 保存完整清单，包含：
+
+```text
+VerifiedForAssembly
+ExcludedByPolicy
+NotExpected
+Missing
+Unreadable
+HashMismatch
+SecurityRejected
+```
+
+`Artifacts` 只包含 `VerifiedForAssembly`，用于后续组装。投影不表示文件
+已经复制进成果包，也不改变完整清单中的问题、完整性或下载许可。
+必要文件硬失败产生阻塞 Error；可选文件硬失败只产生非阻塞 Warning。
+
+### 根工作流与冲突
+
+根候选来自：
+
+```text
+ReportPackageScope.RootWorkflowId
+ScientificResult.PointSet.Points[].Provenance.RootWorkflowId
+已读取 CalculationJob.RootWorkflowId
+```
+
+多个候选按 Ordinal 字典序选择最小值，并生成非阻塞
+`evidence.root-workflow.conflict`。如果在读取一层的账本、关系图或清单后
+发现新的更小根候选，构建器会切换根并重新读取，直到根稳定或达到 64 轮上限。
+最终快照只保留稳定根的账本、阶段、关系图、文件清单和作业证据。
+
+### 确定性和对象隔离
+
+```text
+阶段按 Order、StageId 排序
+作业按阶段顺序、尝试序号、JobId 排序
+文件按阶段、作业、逻辑路径和 ArtifactId 排序
+问题按问题码、引用标识、阶段、作业和消息排序并去重
+来源指纹按来源类型和来源标识排序
+请求、范围、客户端元数据、仓储返回对象和集合均深拷贝
+规范 JSON 递归排序对象键
+计算摘要前清空 SnapshotId 和 SnapshotSha256
+SnapshotId = "evidence-" + SnapshotSha256 前 32 位
+```
+
+因此相同持久化证据重复构建时，`SnapshotId`、`SnapshotSha256` 和规范 JSON
+保持一致。`CreatedAt` 取证据中已保存的时间截面，不使用当前时间。
+
+### 验证
+
+```text
+Release 构建：0 警告，0 错误
+Core 测试：355/355 通过
+新增 12 项测试覆盖：
+  相同证据生成相同 SnapshotId、SnapshotSha256 和规范 JSON
+  科学成果缺失时仍生成计算历史并标记科学结论不完整
+  只读取持久化证据，不调用清单构建、复核或发现枚举
+  Artifacts 只投影 VerifiedForAssembly
+  完整清单保留 Missing、HashMismatch 和 SecurityRejected
+  阶段、作业、文件和问题稳定排序并去重
+  从科学点来源和作业记录解析根工作流
+  多根候选产生非阻塞冲突并确定性选择
+  根工作流切换后只冻结最终稳定根证据
+  请求、范围、元数据和仓储对象无引用别名
+  来源指纹稳定排序并参与最终摘要
+```
+
+### 边界
+
+```text
+不扫描服务器目录
+不重新发现文件
+不重算文件 SHA-256
+不重建因果关系图或文件清单
+不复制文件
+不渲染 Markdown
+不组装成果包
+不持久化证据快照
+不接入 API 或 WinForms
+不修改科学点集合语义
+不开始第 9 步
+```
+
+### 教程
+
+```text
+docs/Tutorials/Calculation-Run-Archive-Step-08-Evidence-Snapshot-Tutorial.md
+```
+
+---
 ## v0.79.0（2026-11-25）：全过程服务端完整文件清单与 SHA-256 复核
 
 ### 版本

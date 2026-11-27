@@ -1166,3 +1166,94 @@ SecurityRejected
 第 8 步以本清单中的 `VerifiedForAssembly` 项为输入，构建全过程证据快照。
 文件复制、包内 `manifest.json`、`checksums.sha256` 和成果包组装仍属于
 后续步骤。
+
+## 25. 第 8 步实现状态
+
+第 8 步“全过程报告证据快照”已经实现：
+
+```text
+新增 IReportEvidenceSnapshotBuilder
+新增 ReportEvidenceSnapshotBuilder
+新增 ReportEvidenceSnapshotHasher
+新增 ReportEvidenceSnapshot 的报告区段状态、阶段、关系图、清单和文件投影
+新增 ReportJobEvidence 的作业身份、角色、阶段、父作业和清单状态
+从持久化科学成果、根工作流账本、因果关系图和完整文件清单构建快照
+只读取仓储中已保存的证据，不重新发现文件或复核文件摘要
+```
+
+### 25.1 冻结内容
+
+```text
+ReportPackageRequest 和 ReportPackageScope
+ScientificResult 及其科学点集合
+RootWorkflowId 和 CalculationWorkflowEvidenceLedger
+按声明顺序排列的全部阶段
+CalculationWorkflowCausalityGraph
+CalculationWorkflowArtifactManifest
+全部关联作业及其结果、验证和参数审计
+ReportArtifactEvidence 文件投影
+ReportSourceFingerprint 来源指纹
+ReportEvidenceIssue 证据问题
+科学结论状态、计算历史状态和整体完整性
+规范快照 SHA-256 和 SnapshotId
+```
+
+`ArtifactManifest` 保存完整清单，不丢弃被排除、缺失、摘要不一致或
+安全拒绝的文件；`Artifacts` 只投影 `VerifiedForAssembly` 项，供后续
+组装使用。该投影不表示文件已经复制进成果包。
+
+### 25.2 科学成果缺失
+
+科学成果缺失但存在根工作流证据时，快照仍可生成计算历史报告：
+
+```text
+HasCalculationHistory = true
+ScientificConclusionStatus = Incomplete
+Completeness = Partial
+```
+
+此时科学成果缺失问题不阻塞报告生成。只有科学成果和计算历史都不存在时，
+整体完整性才为 `Insufficient`。
+
+### 25.3 根工作流选择
+
+根候选来源包括请求范围、科学点来源和作业记录。多个候选按 Ordinal
+字典序选择最小标识，并生成非阻塞 `evidence.root-workflow.conflict`。
+如果读取账本、关系图或清单后发现新的更小候选，构建器切换根并重新冻结，
+最多迭代 64 轮。最终快照只包含稳定根的账本、阶段、关系图、清单和作业证据。
+
+### 25.4 确定性
+
+```text
+阶段按 Order 和 StageId 排序
+作业按阶段顺序、尝试序号和 JobId 排序
+文件按阶段、作业、逻辑路径和 ArtifactId 排序
+问题按问题码和引用标识排序并去重
+来源指纹按来源类型和来源标识排序
+规范 JSON 递归排序对象键
+摘要计算前清空 SnapshotId 和 SnapshotSha256
+SnapshotId 由规范摘要前 32 位派生
+CreatedAt 使用证据中已保存的时间截面
+```
+
+相同持久化证据重复构建必须得到相同 `SnapshotId`、`SnapshotSha256` 和
+规范 JSON。请求、范围、客户端元数据、仓储返回对象及其集合必须与调用方
+隔离，构建后修改调用方对象不得影响快照。
+
+### 25.5 本步边界
+
+```text
+不扫描服务器目录
+不重新发现文件
+不重算文件 SHA-256
+不重建因果关系图或文件清单
+不复制文件
+不渲染 Markdown
+不组装档案目录或压缩包
+不生成包内 manifest.json 或 checksums.sha256
+不持久化证据快照
+不接入 API、WinForms 或客户端下载
+```
+
+第 9 步以本快照为输入实现通用报告章节提供者。Markdown 渲染、成果包组装、
+包内清单、校验文件和客户端下载仍属于后续步骤。

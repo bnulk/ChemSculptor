@@ -1,6 +1,7 @@
 using ChemSculptor.Compute;
 using ChemSculptor.Conversation;
 using ChemSculptor.Domain;
+using ChemSculptor.Reporting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ChemSculptor.Agent;
@@ -35,6 +36,9 @@ public static class AgentServiceRegistration
         ServiceCollectionServiceExtensions.AddSingleton<
             ICalculationWorkflowArtifactManifestRepository,
             FileCalculationWorkflowArtifactManifestRepository>(services);
+        ServiceCollectionServiceExtensions.AddSingleton<
+            IReportEvidenceSnapshotBuilder,
+            ReportEvidenceSnapshotBuilder>(services);
         ServiceCollectionServiceExtensions.AddSingleton<
             IScientificWorkflowInventoryService,
             ScientificWorkflowInventoryService>(services);

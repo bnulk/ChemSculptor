@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-全过程计算档案包第 7 步已完成。
+全过程计算档案包第 8 步已完成。
 
 ```text
 已冻结 Calculation Run Archive Package 规范
@@ -157,6 +157,30 @@ VerifyAsync 同时复核服务器作业目录和可选包根目录
 不改 API、WinForms 或报告层
 ```
 
+第 8 步全过程报告证据快照已完成：
+
+```text
+新增 IReportEvidenceSnapshotBuilder
+新增 ReportEvidenceSnapshotBuilder
+新增 ReportEvidenceSnapshotHasher
+扩展 ReportEvidenceSnapshot 和 ReportJobEvidence
+从持久化科学成果、根工作流账本、因果关系图和完整文件清单构建快照
+按 RequestId/ResultId 或 RootWorkflowId 读取已有证据
+冻结请求、范围、科学成果、全部阶段、全部关联作业、结果、验证和参数审计
+Artifacts 只投影 VerifiedForAssembly 文件，完整清单保留全部状态
+科学成果缺失但存在计算历史时仍生成计算历史报告
+科学结论标记为 Incomplete，整体完整性为 Partial
+多根候选按 Ordinal 选择最小标识并生成非阻塞冲突
+根切换时最多迭代 64 轮，只冻结最终稳定根证据
+请求、范围、元数据、仓储对象和集合均与调用方隔离
+问题、阶段、作业、文件和来源指纹确定性排序并去重
+规范 JSON 递归排序对象键并清除自身标识字段后计算 SHA-256
+SnapshotId 由规范摘要前 32 位派生，相同证据得到相同标识
+新增 12 项测试和第 8 步教程
+本阶段不复制文件、不重新发现文件、不重算摘要、不渲染 Markdown、
+不组装成果包、不持久化快照、不改 API 或 WinForms
+```
+
 计算成果包与报告生成层第 0 步已完成。
 
 ```text
@@ -297,13 +321,14 @@ NTO 当前只支持 Gaussian TDDFT 源结果
 报告文档尚未渲染为 Markdown
 报告层成果包清单当前只定义数据结构，不执行文件发现和 SHA-256 计算
 Api 和 WinForms 尚未接入新报告层
-全过程档案第 1 至 7 步已完成
+全过程档案第 1 至 8 步已完成
 当前保存仍以最新作业和最终科学点成果包为主
 作业清单已支持完整枚举和筛选
 科学成果、科学点、来源作业和运行目录的缺失关联审计已实现
 阶段与作业因果关系图已实现
 全过程产物发现快照、排除汇总和安全路径检查已实现
 全过程服务端完整文件清单、稳定 SHA-256 和包根目录双向复核已实现
+全过程报告证据快照、来源指纹和确定性快照摘要已实现
 全过程文件复制、成果包组装和客户端下载尚未实现
 ```
 
@@ -311,7 +336,7 @@ Api 和 WinForms 尚未接入新报告层
 
 ```text
 Release 构建：0 警告，0 错误
-测试：343/343 通过
+测试：355/355 通过
 真实 Gaussian 16：3/3 通过
 真实 Gaussian opt freq：1/1 通过
 真实 Gaussian O2 稳定性修正：1/1 通过
@@ -331,7 +356,6 @@ Release 构建：0 警告，0 错误
 尚未增加 NTO 结果专题科学数据归档
 尚未使用真实 Gaussian 验证冻结非氢原子的优化输入和位移检查
 尚未完成优化成果包下载和客户端科学摘要闭环
-尚未实现 ReportEvidenceSnapshotBuilder
 尚未实现报告层成果包文件清单和 SHA-256 校验
 尚未实现通用章节提供者
 尚未实现确定性 Markdown 渲染器
@@ -344,17 +368,14 @@ Release 构建：0 警告，0 错误
 
 ## 下一步精确任务
 
-下一步精确任务：等待用户确认是否进入全过程档案第 8 步。
+下一步精确任务：全过程档案第 8 步已完成，等待用户确认是否进入第 9 步。
 
 ```text
-第 8 步目标：以 artifacts-manifest.json 中的已验证文件为输入，构建
-全过程证据快照，把科学点集合、阶段/作业因果关系、产物清单、排除项和
-问题汇总收敛为不可变证据视图。
-证据快照只读取已验证清单，不重新发现文件，不复制文件，不组装成果包。
-当前第 7 步已完成，不在未确认前继续修改报告层、文件组装层或客户端。
+第 9 步目标：实现通用报告章节提供者，把证据快照转换为与具体计算程序
+无关的报告章节，不在本阶段实现 Markdown 渲染、成果包组装或客户端下载。
+证据快照已经冻结，后续章节不得重新读取实时作业状态或重算文件摘要。
+当前第 8 步已完成，不在未确认前继续修改渲染层、文件组装层或客户端。
 ```
-
-第 7 步清单完成后，再按用户指定推进证据快照、档案组装和客户端下载。
 
 历史阶段建议：
 
@@ -400,6 +421,24 @@ conversation.txt 是客户端会话记录
 ```text
 docs/PROJECT_STATE.md
 docs/CHANGES.md
+docs/HANDOFF.md
+```
+
+## 本次全过程档案第 8 步关联文件
+
+```text
+src/ChemSculptor.Reporting/IReportEvidenceSnapshotBuilder.cs
+src/ChemSculptor.Reporting/ReportEvidenceSnapshotBuilder.cs
+src/ChemSculptor.Reporting/ReportEvidenceSnapshotBuilder.Helpers.cs
+src/ChemSculptor.Reporting/ReportEvidenceSnapshotHasher.cs
+src/ChemSculptor.Reporting/ReportEvidenceSnapshot.cs
+src/ChemSculptor.Agent/AgentServiceRegistration.cs
+src/ChemSculptor.Agent/ChemSculptor.Agent.csproj
+tests/ChemSculptor.Core.Tests/ReportEvidenceSnapshotBuilderTests.cs
+docs/Tutorials/Calculation-Run-Archive-Step-08-Evidence-Snapshot-Tutorial.md
+docs/Calculation-Run-Archive-Package-Spec.md
+docs/CHANGES.md
+docs/PROJECT_STATE.md
 docs/HANDOFF.md
 ```
 

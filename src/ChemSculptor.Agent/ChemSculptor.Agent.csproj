@@ -18,6 +18,7 @@
     <ProjectReference Include="..\ChemSculptor.Domain\ChemSculptor.Domain.csproj" />
     <ProjectReference Include="..\ChemSculptor.InputProcessor\ChemSculptor.InputProcessor.csproj" />
     <ProjectReference Include="..\ChemSculptor.ScientificData\ChemSculptor.ScientificData.csproj" />
+    <ProjectReference Include="..\ChemSculptor.Reporting\ChemSculptor.Reporting.csproj" />
   </ItemGroup>
 
 </Project>
