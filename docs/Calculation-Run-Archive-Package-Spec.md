@@ -1524,3 +1524,103 @@ NTO 章节固定输出“NTO 权重”列。权重来自 `NtoWeightEvidence`：
 ```
 
 第 12 步以通用文档和领域章节文档为输入，实现成果包组装器。
+## 29. 第 12 步实现状态
+
+第 12 步“成果包组装器”已经实现：
+
+```text
+新增独立项目 ChemSculptor.Reporting.Packaging
+新增 IReportPackageAssembler
+新增 ReportPackageAssembler
+新增 ReportPackageAssemblyRequest / Result / Issue
+新增 ReportPackagePathPolicy
+新增 checksums.sha256 写入器
+新增确定性 ZIP 构建器
+```
+
+### 29.1 组装顺序
+
+```text
+创建同父目录临时包
+渲染 report.md
+复制 VerifiedForAssembly 文件
+校验复制文件长度和 SHA-256
+生成 manifest.json
+生成 checksums.sha256
+校验清单、校验文件和额外文件
+原子切换临时目录为正式目录
+生成 ZIP 临时文件并校验
+原子替换正式 ZIP
+```
+
+### 29.2 包文件和清单
+
+`manifest.json` 记录：
+
+```text
+report.md
+全部权威文件
+文件角色
+媒体类型
+长度
+SHA-256
+来源引用
+```
+
+清单自身是索引，不登记自身。`checksums.sha256` 登记：
+
+```text
+manifest.json
+report.md
+全部权威文件
+```
+
+校验文件不登记自身。包内全部文件都可以通过清单或校验文件反查。
+
+### 29.3 原子切换
+
+```text
+临时目录和正式目录必须位于同一父目录
+已有包且不允许覆盖时，在复制前失败
+覆盖时先移动旧目录到备份
+新目录切换失败时恢复旧目录
+ZIP 失败时删除新目录并恢复旧目录
+成功后清理备份和临时目录
+```
+
+### 29.4 失败规则
+
+```text
+必要文件未验证
+必要文件缺失
+必要文件为空
+重复包内路径
+目录穿越、绝对路径或非法路径
+源文件摘要不一致
+清单或校验文件不一致
+ZIP 生成或校验失败
+```
+
+以上情况均不得留下新的看起来完整的正式包。
+
+### 29.5 状态
+
+新增 `ReportPackageStatus.Partial`：
+
+```text
+证据完整且范围校验通过 → Complete
+证据不完整但组装成功 → Partial
+组装失败 → 不切换正式包
+```
+
+### 29.6 本步边界
+
+```text
+不接入 API、WinForms 或客户端下载
+不重新发现文件
+不重新计算源文件权威摘要
+不持久化新的领域证据集
+不修改通用报告层
+```
+
+第 13 步接入成果包 API，让客户端请求、查询和下载已经校验的正式包及 ZIP。

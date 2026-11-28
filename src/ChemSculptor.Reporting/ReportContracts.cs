@@ -121,6 +121,9 @@ public enum ReportPackageStatus
     /// <summary>正在组装。</summary>
     Building,
 
+    /// <summary>已生成，但证据或可选文件不完整。</summary>
+    Partial,
+
     /// <summary>已完整生成。</summary>
     Complete,
 

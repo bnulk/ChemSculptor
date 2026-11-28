@@ -5,6 +5,135 @@
 
 ---
 
+## v0.84.0（2026-11-28）：成果包组装器和原子切换
+
+### 版本
+
+- 当前版本：`0.84.0`
+- 日期：`2026-11-28`
+- 版本类型：新增功能
+
+### 改动目的
+
+实现全过程计算档案包第 12 步。把最终 ReportDocument、report.md、已验证文件
+组织到临时目录，生成包清单和 checksums.sha256，完成校验后原子切换为正式包，
+再生成 ZIP。
+
+### 核心原则
+
+```text
+组装器只消费已冻结 ReportDocument、ReportEvidenceSnapshot 和文件清单
+不重新发现文件
+不重新计算源文件 SHA-256 作为权威摘要
+先在临时目录完成复制、报告、清单和校验
+临时包校验通过后才切换正式目录
+正式目录切换成功后才生成 ZIP
+覆盖失败时保留旧正式包
+失败不能留下看起来完整的正式包
+所有文件必须能从 manifest 或 checksums 反查
+```
+
+### 新增项目
+
+```text
+src/ChemSculptor.Reporting.Packaging/ChemSculptor.Reporting.Packaging.csproj
+```
+
+### 组装流程
+
+```text
+检查目标目录和已有包
+创建同父目录临时包
+渲染 report.md
+按文件清单复制 VerifiedForAssembly 文件
+逐文件校验长度和 SHA-256
+生成 manifest.json
+生成 checksums.sha256
+校验清单、校验文件和包内额外文件
+原子切换临时目录为正式目录
+生成 ZIP 临时文件并校验
+原子替换正式 ZIP
+清理备份和临时目录
+```
+
+### 文件规则
+
+```text
+只复制 VerifiedForAssembly 且允许下载的文件
+必要文件未验证或缺失 → 组装失败
+必要文件为空 → 组装失败
+可选文件为空或未验证 → 跳过并记录警告
+重复包内路径 → 组装失败
+目录穿越、绝对路径、非法字符和重解析点 → 组装失败
+不同目录下同名文件允许，但完整包内路径必须唯一
+包内路径统一使用正斜杠
+```
+
+### 清单和校验
+
+`manifest.json`：
+
+```text
+记录 report.md 和所有权威文件
+记录角色、媒体类型、长度、SHA-256 和来源引用
+清单本身是索引，不列出自身
+```
+
+`checksums.sha256`：
+
+```text
+每行格式：<sha256>  <relative/path>
+包含 manifest.json、report.md 和全部权威文件
+不包含 checksums.sha256 自身
+按路径 Ordinal 排序
+使用 UTF-8 无 BOM 和 LF
+```
+
+### 原子切换与 ZIP
+
+```text
+临时目录与正式目录位于同一父目录
+正式目录已存在且禁止覆盖时在复制前失败
+覆盖时先把旧正式目录移动到备份
+切换失败或 ZIP 失败时删除新正式包并恢复旧包
+ZIP 使用临时文件生成，校验后再替换正式 ZIP
+ZIP 条目按相对路径 Ordinal 排序
+```
+
+### 验证
+
+```text
+Release 构建：0 警告，0 错误
+Core 测试：388/388 通过
+新增 9 项测试覆盖：
+  成功生成目录、report.md、manifest、checksums 和 ZIP
+  清单可反查全部包内文件
+  必要源文件缺失时不留正式包或 ZIP
+  必要空文件明确失败
+  可选空文件跳过并警告
+  重复包内路径明确失败
+  目录穿越包内路径明确失败
+  覆盖失败时保留旧正式包
+  覆盖成功时替换文件并清理临时/备份目录
+```
+
+### 边界
+
+```text
+不接入 API 或 WinForms
+不执行客户端下载
+不持久化新的领域证据集
+不修改通用报告层
+不开始第 13 步
+```
+
+### 教程
+
+```text
+docs/Tutorials/Calculation-Run-Archive-Step-12-Package-Assembler-Tutorial.md
+```
+
+---
 ## v0.83.0（2026-11-28）：领域报告章节提供者
 
 ### 版本
