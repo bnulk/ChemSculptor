@@ -141,24 +141,49 @@ internal sealed class JobStatusReportSectionProvider
                     "SCF",
                     "诊断数"
                 },
-                jobs.Select(job => ReportSectionProviderHelpers.Row(
-                    job.JobId,
-                    job.StageId,
-                    job.AttemptNumber.ToString(CultureInfo.InvariantCulture),
-                    job.Job?.State.ToString() ?? "Missing",
-                    job.Job?.Spec?.TaskType.ToString() ?? string.Empty,
-                    job.Job?.Spec?.Program ?? string.Empty,
-                    job.ParentJobId,
-                    job.Job?.CorrectionPlanId ?? string.Empty,
-                    ReportSectionProviderHelpers.JobResultStatus(job),
-                    job.Validation?.Status.ToString() ?? "Missing",
-                    job.ManifestStatus?.ToString() ?? "Unknown",
-                    ReportSectionProviderHelpers.FormatBool(
-                        job.Result?.NormalTermination),
-                    ReportSectionProviderHelpers.FormatBool(
-                        job.Result?.ScfConverged),
-                    ReportSectionProviderHelpers.DiagnosticCount(job)
-                        .ToString(CultureInfo.InvariantCulture)))));
+                jobs.Select(job =>
+                {
+                    List<ReportEvidenceReference> references =
+                        new List<ReportEvidenceReference>
+                        {
+                            ReportSectionProviderHelpers.JobReference(
+                                job.JobId)
+                        };
+                    if (job.Result != null)
+                    {
+                        references.Add(
+                            ReportSectionProviderHelpers.ResultReference(
+                                job.JobId));
+                    }
+
+                    if (job.Validation != null)
+                    {
+                        references.Add(
+                            ReportSectionProviderHelpers
+                                .ValidationReference(job.JobId));
+                    }
+
+                    return ReportSectionProviderHelpers.ScientificRow(
+                        references,
+                        job.JobId,
+                        job.StageId,
+                        job.AttemptNumber.ToString(
+                            CultureInfo.InvariantCulture),
+                        job.Job?.State.ToString() ?? "Missing",
+                        job.Job?.Spec?.TaskType.ToString() ?? string.Empty,
+                        job.Job?.Spec?.Program ?? string.Empty,
+                        job.ParentJobId,
+                        job.Job?.CorrectionPlanId ?? string.Empty,
+                        ReportSectionProviderHelpers.JobResultStatus(job),
+                        job.Validation?.Status.ToString() ?? "Missing",
+                        job.ManifestStatus?.ToString() ?? "Unknown",
+                        ReportSectionProviderHelpers.FormatBool(
+                            job.Result?.NormalTermination),
+                        ReportSectionProviderHelpers.FormatBool(
+                            job.Result?.ScfConverged),
+                        ReportSectionProviderHelpers.DiagnosticCount(job)
+                            .ToString(CultureInfo.InvariantCulture));
+                })));
         }
 
         List<ReportDataRow> diagnostics = jobs
@@ -281,7 +306,12 @@ internal sealed class ValidationReportSectionProvider
                     ?? 0;
                 int failed = validation.Checks?.Count(check => !check.Passed)
                     ?? 0;
-                return ReportSectionProviderHelpers.Row(
+                return ReportSectionProviderHelpers.ScientificRow(
+                    new[]
+                    {
+                        ReportSectionProviderHelpers.ValidationReference(
+                            job.JobId)
+                    },
                     job.JobId,
                     validation.Status.ToString(),
                     ReportSectionProviderHelpers.FormatBool(validation.Passed),
@@ -328,7 +358,12 @@ internal sealed class ValidationReportSectionProvider
                 item => item.Check.Requirement.ToString(),
                 StringComparer.Ordinal)
             .ThenBy(item => item.Check.Code, StringComparer.Ordinal)
-            .Select(item => ReportSectionProviderHelpers.Row(
+            .Select(item => ReportSectionProviderHelpers.ScientificRow(
+                new[]
+                {
+                    ReportSectionProviderHelpers.ValidationReference(
+                        item.Job.JobId)
+                },
                 item.Job.JobId,
                 item.Check.Code,
                 item.Check.Requirement.ToString(),
@@ -371,7 +406,16 @@ internal sealed class ValidationReportSectionProvider
                 }))
             .OrderBy(item => item.Point.Id, StringComparer.Ordinal)
             .ThenBy(item => item.Validation.Code, StringComparer.Ordinal)
-            .Select(item => ReportSectionProviderHelpers.Row(
+            .Select(item => ReportSectionProviderHelpers.ScientificRow(
+                new[]
+                {
+                    ReportSectionProviderHelpers.Evidence(
+                        "point-validation:" + item.Validation.Id,
+                        "PointValidation",
+                        item.Validation.Id),
+                    ReportSectionProviderHelpers.PointReference(
+                        item.Point.Id)
+                },
                 item.Point.Id,
                 item.Validation.Code,
                 item.Validation.Status.ToString(),
@@ -414,7 +458,12 @@ internal sealed class ValidationReportSectionProvider
                 item => item.Issue.Severity.ToString(),
                 StringComparer.Ordinal)
             .ThenBy(item => item.Issue.Code, StringComparer.Ordinal)
-            .Select(item => ReportSectionProviderHelpers.Row(
+            .Select(item => ReportSectionProviderHelpers.ScientificRow(
+                new[]
+                {
+                    ReportSectionProviderHelpers.ValidationReference(
+                        item.Job.JobId)
+                },
                 item.Job.JobId,
                 item.Issue.Severity.ToString(),
                 item.Issue.Code,

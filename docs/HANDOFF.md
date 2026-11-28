@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-全过程计算档案包第 9 步已完成。
+全过程计算档案包第 10 步已完成。
 
 ```text
 已冻结 Calculation Run Archive Package 规范
@@ -203,6 +203,27 @@ Document.CreatedAt 使用证据快照时间截面
 本阶段不渲染 Markdown、不组装成果包、不接入 API 或 WinForms
 ```
 
+第 10 步确定性 Markdown 渲染器和报告结构已完成：
+
+```text
+新增 IReportMarkdownRenderer 和 ReportMarkdownRenderer
+新增 ReportEvidenceReference 证据引用契约
+ReportContentBlock 支持 IsScientificClaim 和证据引用
+ReportDataRow 支持 IsScientificValue 和证据引用
+新增 stage-results 章节，按阶段列出作业结果、能量、SCF 和验证
+默认通用章节由 12 个增加到 13 个
+报告主结构固定为案例概况、输入识别、计算设定、各阶段结果、
+异常与修正、文件位置、复现方法、局限
+执行时间线、阶段详情、作业状态和验证作为附录
+证据引用审计作为附录 E 输出
+科学数值行缺少证据引用时由渲染器省略
+科学陈述缺少证据引用时不得作为科学结论输出
+Markdown 固定 LF、UTF-8 无 BOM，末尾只有一个换行
+固定 ReportDocument 多次渲染得到字节一致的 Markdown
+新增 4 项测试和第 10 步教程
+本阶段不组装成果包、不接入 API、WinForms 或客户端下载
+```
+
 计算成果包与报告生成层第 0 步已完成。
 
 ```text
@@ -338,12 +359,12 @@ ORCA、原始关键词扩展和审批机制暂不实现
 联合优化频率已包含波函数稳定性矫正，虚频修正仍未实现
 NTO 当前只支持 Gaussian TDDFT 源结果
 当前会话没有 TDDFT 源时返回 NoTddftSource，不提交 NTO
-报告层只完成第 0 步契约和统一包范围
-证据快照尚未读取 ScientificData 仓储
-报告文档尚未渲染为 Markdown
-报告层成果包清单当前只定义数据结构，不执行文件发现和 SHA-256 计算
+报告层已完成契约、范围、证据快照、通用章节和确定性 Markdown
+报告文档可以渲染为字节一致的 report.md
+报告层尚未复制文件或组装成果包
+报告层成果包清单当前只定义数据结构，不执行文件复制和包内清单生成
 Api 和 WinForms 尚未接入新报告层
-全过程档案第 1 至 9 步已完成
+全过程档案第 1 至 10 步已完成
 当前保存仍以最新作业和最终科学点成果包为主
 作业清单已支持完整枚举和筛选
 科学成果、科学点、来源作业和运行目录的缺失关联审计已实现
@@ -352,6 +373,7 @@ Api 和 WinForms 尚未接入新报告层
 全过程服务端完整文件清单、稳定 SHA-256 和包根目录双向复核已实现
 全过程报告证据快照、来源指纹和确定性快照摘要已实现
 全过程通用报告章节提供者、章节组合器和领域无关性测试已实现
+全过程确定性 Markdown 渲染、报告结构和证据引用审计已实现
 全过程文件复制、成果包组装和客户端下载尚未实现
 ```
 
@@ -359,7 +381,7 @@ Api 和 WinForms 尚未接入新报告层
 
 ```text
 Release 构建：0 警告，0 错误
-测试：365/365 通过
+测试：369/369 通过
 真实 Gaussian 16：3/3 通过
 真实 Gaussian opt freq：1/1 通过
 真实 Gaussian O2 稳定性修正：1/1 通过
@@ -379,7 +401,6 @@ Release 构建：0 警告，0 错误
 尚未增加 NTO 结果专题科学数据归档
 尚未使用真实 Gaussian 验证冻结非氢原子的优化输入和位移检查
 尚未完成优化成果包下载和客户端科学摘要闭环
-尚未实现确定性 Markdown 渲染器
 尚未实现成果包组装器
 尚未接入成果包 API 和客户端保存
 尚未以吸收光谱和 NTO 作为内容提供者验收通用层
@@ -389,13 +410,13 @@ Release 构建：0 警告，0 错误
 
 ## 下一步精确任务
 
-下一步精确任务：全过程档案第 9 步已完成，等待用户确认是否进入第 10 步。
+下一步精确任务：全过程档案第 10 步已完成，等待用户确认是否进入第 11 步。
 
 ```text
-第 10 步目标：实现确定性 Markdown 渲染器，只消费 ReportDocument 的章节
-和内容块，不重新读取证据快照、仓储、服务器文件或实时作业状态。
-渲染器不得包含 Workflow、程序或化学领域分支。
-当前第 9 步已完成，不在未确认前修改成果包组装、API 或客户端。
+第 11 步目标：实现领域章节提供者，在通用章节之外增加吸收光谱、NTO
+或其他领域内容，同时保持通用组合器和 Markdown 渲染器不变。
+领域提供者只能消费已冻结证据快照或明确的领域结果，不得重算计算数据。
+当前第 10 步已完成，不在未确认前修改成果包组装、API 或客户端。
 ```
 
 历史阶段建议：
@@ -442,6 +463,28 @@ conversation.txt 是客户端会话记录
 ```text
 docs/PROJECT_STATE.md
 docs/CHANGES.md
+docs/HANDOFF.md
+```
+
+## 本次全过程档案第 10 步关联文件
+
+```text
+src/ChemSculptor.Reporting/ReportMarkdownRenderer.cs
+src/ChemSculptor.Reporting/ReportDocument.cs
+src/ChemSculptor.Reporting/ReportSectionProviderContracts.cs
+src/ChemSculptor.Reporting/ReportSectionProviderHelpers.cs
+src/ChemSculptor.Reporting/ReportSectionComposer.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.StageResults.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.Overview.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.Execution.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.Archive.cs
+src/ChemSculptor.Agent/AgentServiceRegistration.cs
+tests/ChemSculptor.Core.Tests/GenericReportSectionProviderTests.cs
+tests/ChemSculptor.Core.Tests/ReportContractTests.cs
+docs/Tutorials/Calculation-Run-Archive-Step-10-Deterministic-Markdown-Tutorial.md
+docs/Calculation-Run-Archive-Package-Spec.md
+docs/CHANGES.md
+docs/PROJECT_STATE.md
 docs/HANDOFF.md
 ```
 

@@ -114,6 +114,110 @@ internal static class ReportSectionProviderHelpers
         };
     }
 
+    public static ReportDataRow ScientificRow(
+        IEnumerable<ReportEvidenceReference> references,
+        params string?[] cells)
+    {
+        ReportDataRow row = Row(cells);
+        row.IsScientificValue = true;
+        row.EvidenceReferences = references
+            .Where(reference => reference != null)
+            .OrderBy(reference => reference.EvidenceId, StringComparer.Ordinal)
+            .ToList();
+        return row;
+    }
+
+    public static ReportEvidenceReference Evidence(
+        string evidenceId,
+        string evidenceType,
+        string sourceId = "",
+        string artifactId = "",
+        string location = "")
+    {
+        return new ReportEvidenceReference
+        {
+            EvidenceId = evidenceId ?? string.Empty,
+            EvidenceType = evidenceType ?? string.Empty,
+            SourceId = sourceId ?? string.Empty,
+            ArtifactId = artifactId ?? string.Empty,
+            Location = location ?? string.Empty
+        };
+    }
+
+    public static ReportEvidenceReference SnapshotReference(
+        ReportEvidenceSnapshot snapshot)
+    {
+        return Evidence(
+            "snapshot:" + snapshot.SnapshotId,
+            "EvidenceSnapshot",
+            snapshot.SnapshotId);
+    }
+
+    public static ReportEvidenceReference ScientificResultReference(
+        string resultId)
+    {
+        return Evidence(
+            "scientific-result:" + resultId,
+            "ScientificResult",
+            resultId);
+    }
+
+    public static ReportEvidenceReference JobReference(string jobId)
+    {
+        return Evidence("job:" + jobId, "CalculationJob", jobId);
+    }
+
+    public static ReportEvidenceReference ResultReference(string jobId)
+    {
+        return Evidence("result:" + jobId, "CalculationResult", jobId);
+    }
+
+    public static ReportEvidenceReference ValidationReference(string jobId)
+    {
+        return Evidence("validation:" + jobId, "Validation", jobId);
+    }
+
+    public static ReportEvidenceReference ParameterAuditReference(
+        string jobId)
+    {
+        return Evidence("audit:" + jobId, "ParameterAudit", jobId);
+    }
+
+    public static ReportEvidenceReference PointReference(string pointId)
+    {
+        return Evidence("point:" + pointId, "ScientificPoint", pointId);
+    }
+
+    public static ReportEvidenceReference ArtifactReference(
+        CalculationWorkflowArtifactManifestEntry file)
+    {
+        return Evidence(
+            "artifact:" + file.ArtifactId,
+            "Artifact",
+            file.CalculationJobId,
+            file.ArtifactId,
+            file.PackagePath);
+    }
+
+    public static ReportEvidenceReference ManifestReference(
+        string rootWorkflowId)
+    {
+        return Evidence(
+            "manifest:" + rootWorkflowId,
+            "ArtifactManifest",
+            rootWorkflowId);
+    }
+
+    public static ReportEvidenceReference SourceReference(
+        string sourceType,
+        string sourceId)
+    {
+        return Evidence(
+            "source:" + sourceType + ":" + sourceId,
+            sourceType,
+            sourceId);
+    }
+
     public static string FormatDate(DateTimeOffset? value)
     {
         return value.HasValue

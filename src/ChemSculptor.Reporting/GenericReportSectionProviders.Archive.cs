@@ -30,7 +30,8 @@ internal sealed class FileIndexReportSectionProvider
         {
             CalculationWorkflowArtifactManifestSummary summary =
                 manifest.Summary ?? new CalculationWorkflowArtifactManifestSummary();
-            blocks.Add(ReportSectionProviderHelpers.KeyValueGrid(
+            ReportContentBlock summaryBlock =
+                ReportSectionProviderHelpers.KeyValueGrid(
                 "file-index.summary",
                 "文件清单汇总",
                 new[]
@@ -50,7 +51,11 @@ internal sealed class FileIndexReportSectionProvider
                     Pair("警告", summary.WarningCount),
                     Pair("清单完整", summary.IsComplete),
                     Pair("报告可组装文件", snapshot.Artifacts.Count)
-                }));
+                });
+            summaryBlock.EvidenceReferences.Add(
+                ReportSectionProviderHelpers.ManifestReference(
+                    snapshot.RootWorkflowId));
+            blocks.Add(summaryBlock);
 
             List<CalculationWorkflowArtifactManifestEntry> files = manifest
                 .Files
@@ -82,24 +87,31 @@ internal sealed class FileIndexReportSectionProvider
                         "SHA-256",
                         "包内路径"
                     },
-                    files.Select(file => ReportSectionProviderHelpers.Row(
-                        file.ArtifactId,
-                        file.StageId,
-                        file.CalculationJobId,
-                        file.AttemptNumber.ToString(
-                            CultureInfo.InvariantCulture),
-                        file.Role.ToString(),
-                        file.Status.ToString(),
-                        ReportSectionProviderHelpers.FormatBool(
-                            file.RequiredForCompleteness),
-                        ReportSectionProviderHelpers.FormatBool(
-                            file.IsDownloadAllowed),
-                        ReportSectionProviderHelpers.FormatBool(
-                            file.Reproducible),
-                        ReportSectionProviderHelpers.FormatLength(file.Length),
-                        file.MediaType,
-                        file.Sha256,
-                        file.PackagePath))));
+                    files.Select(file =>
+                        ReportSectionProviderHelpers.ScientificRow(
+                            new[]
+                            {
+                                ReportSectionProviderHelpers.ArtifactReference(
+                                    file)
+                            },
+                            file.ArtifactId,
+                            file.StageId,
+                            file.CalculationJobId,
+                            file.AttemptNumber.ToString(
+                                CultureInfo.InvariantCulture),
+                            file.Role.ToString(),
+                            file.Status.ToString(),
+                            ReportSectionProviderHelpers.FormatBool(
+                                file.RequiredForCompleteness),
+                            ReportSectionProviderHelpers.FormatBool(
+                                file.IsDownloadAllowed),
+                            ReportSectionProviderHelpers.FormatBool(
+                                file.Reproducible),
+                            ReportSectionProviderHelpers.FormatLength(
+                                file.Length),
+                            file.MediaType,
+                            file.Sha256,
+                            file.PackagePath))));
             }
 
             List<CalculationWorkflowArtifactManifestExclusion> exclusions =
@@ -127,18 +139,26 @@ internal sealed class FileIndexReportSectionProvider
                         "必要",
                         "原因"
                     },
-                    exclusions.Select(item => ReportSectionProviderHelpers.Row(
-                        item.StageId,
-                        item.CalculationJobId,
-                        item.LogicalPath,
-                        item.Category,
-                        item.FileCount.ToString(CultureInfo.InvariantCulture),
-                        item.TotalBytes.ToString(CultureInfo.InvariantCulture),
-                        ReportSectionProviderHelpers.FormatBool(
-                            item.CanRegenerate),
-                        ReportSectionProviderHelpers.FormatBool(
-                            item.RequiredForCompleteness),
-                        item.Reason))));
+                    exclusions.Select(item =>
+                        ReportSectionProviderHelpers.ScientificRow(
+                            new[]
+                            {
+                                ReportSectionProviderHelpers.ManifestReference(
+                                    snapshot.RootWorkflowId)
+                            },
+                            item.StageId,
+                            item.CalculationJobId,
+                            item.LogicalPath,
+                            item.Category,
+                            item.FileCount.ToString(
+                                CultureInfo.InvariantCulture),
+                            item.TotalBytes.ToString(
+                                CultureInfo.InvariantCulture),
+                            ReportSectionProviderHelpers.FormatBool(
+                                item.CanRegenerate),
+                            ReportSectionProviderHelpers.FormatBool(
+                                item.RequiredForCompleteness),
+                            item.Reason))));
             }
         }
 
@@ -190,7 +210,8 @@ internal sealed class ReproductionInfoReportSectionProvider
     public ReportSection Build(ReportEvidenceSnapshot snapshot)
     {
         List<ReportContentBlock> blocks = new List<ReportContentBlock>();
-        blocks.Add(ReportSectionProviderHelpers.KeyValueGrid(
+        ReportContentBlock identityBlock =
+            ReportSectionProviderHelpers.KeyValueGrid(
             "reproduction-info.identity",
             "快照与范围",
             new[]
@@ -209,7 +230,10 @@ internal sealed class ReproductionInfoReportSectionProvider
                 Pair(
                     "章节提供者版本",
                     ReportSectionProviderVersions.Current)
-            }));
+            });
+        identityBlock.EvidenceReferences.Add(
+            ReportSectionProviderHelpers.SnapshotReference(snapshot));
+        blocks.Add(identityBlock);
 
         List<ReportDataRow> programRows = new List<ReportDataRow>();
 
@@ -218,7 +242,11 @@ internal sealed class ReproductionInfoReportSectionProvider
         {
             PointCalculationModel? model = point.CalculationModel;
             PointProgramData? programData = point.ProgramData;
-            programRows.Add(ReportSectionProviderHelpers.Row(
+            programRows.Add(ReportSectionProviderHelpers.ScientificRow(
+                new[]
+                {
+                    ReportSectionProviderHelpers.PointReference(point.Id)
+                },
                 "ScientificPoint",
                 point.Id,
                 model?.Program ?? programData?.ProgramCode ?? string.Empty,
@@ -233,7 +261,20 @@ internal sealed class ReproductionInfoReportSectionProvider
         foreach (ReportJobEvidence job in snapshot.Jobs)
         {
             CalculationSpec? spec = job.Job?.Spec;
-            programRows.Add(ReportSectionProviderHelpers.Row(
+            List<ReportEvidenceReference> references =
+                new List<ReportEvidenceReference>
+                {
+                    ReportSectionProviderHelpers.JobReference(job.JobId)
+                };
+            if (job.ParameterAudit != null)
+            {
+                references.Add(
+                    ReportSectionProviderHelpers.ParameterAuditReference(
+                        job.JobId));
+            }
+
+            programRows.Add(ReportSectionProviderHelpers.ScientificRow(
+                references,
                 "Job",
                 job.JobId,
                 spec?.Program ?? job.ParameterAudit?.Engine ?? string.Empty,
@@ -266,7 +307,13 @@ internal sealed class ReproductionInfoReportSectionProvider
         List<ReportDataRow> fingerprintRows = snapshot.SourceFingerprints
             .OrderBy(item => item.SourceType, StringComparer.Ordinal)
             .ThenBy(item => item.SourceId, StringComparer.Ordinal)
-            .Select(item => ReportSectionProviderHelpers.Row(
+            .Select(item => ReportSectionProviderHelpers.ScientificRow(
+                new[]
+                {
+                    ReportSectionProviderHelpers.SourceReference(
+                        item.SourceType,
+                        item.SourceId)
+                },
                 item.SourceType,
                 item.SourceId,
                 item.Sha256,
@@ -305,15 +352,23 @@ internal sealed class ReproductionInfoReportSectionProvider
                     "SHA-256",
                     "包内路径"
                 },
-                files.Select(file => ReportSectionProviderHelpers.Row(
-                    file.ArtifactId,
-                    file.Status.ToString(),
-                    ReportSectionProviderHelpers.FormatBool(file.Reproducible),
-                    ReportSectionProviderHelpers.FormatBool(
-                        file.IsDownloadAllowed),
-                    ReportSectionProviderHelpers.FormatLength(file.Length),
-                    file.Sha256,
-                    file.PackagePath))));
+                files.Select(file =>
+                    ReportSectionProviderHelpers.ScientificRow(
+                        new[]
+                        {
+                            ReportSectionProviderHelpers.ArtifactReference(
+                                file)
+                        },
+                        file.ArtifactId,
+                        file.Status.ToString(),
+                        ReportSectionProviderHelpers.FormatBool(
+                            file.Reproducible),
+                        ReportSectionProviderHelpers.FormatBool(
+                            file.IsDownloadAllowed),
+                        ReportSectionProviderHelpers.FormatLength(
+                            file.Length),
+                        file.Sha256,
+                        file.PackagePath))));
         }
 
         return ReportSectionProviderHelpers.CreateSection(
@@ -510,7 +565,11 @@ internal sealed class KnownLimitationsReportSectionProvider
 
         List<ReportDataRow> rows = limitations
             .OrderBy(item => item.Code, StringComparer.Ordinal)
-            .Select(item => ReportSectionProviderHelpers.Row(
+            .Select(item => ReportSectionProviderHelpers.ScientificRow(
+                new[]
+                {
+                    ReportSectionProviderHelpers.SnapshotReference(snapshot)
+                },
                 item.Code,
                 item.Impact,
                 item.Detail))

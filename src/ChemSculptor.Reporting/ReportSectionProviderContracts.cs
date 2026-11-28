@@ -6,6 +6,7 @@ public static class ReportSectionIds
     public const string CaseOverview = "case-overview";
     public const string InputIdentification = "input-identification";
     public const string CalculationSettings = "calculation-settings";
+    public const string StageResults = "stage-results";
     public const string ExecutionTimeline = "execution-timeline";
     public const string StageDetails = "stage-details";
     public const string JobStatus = "job-status";
@@ -22,6 +23,7 @@ public static class ReportSectionIds
         CaseOverview,
         InputIdentification,
         CalculationSettings,
+        StageResults,
         ExecutionTimeline,
         StageDetails,
         JobStatus,
@@ -70,6 +72,7 @@ public static class DefaultReportSectionProviders
             new CaseOverviewReportSectionProvider(),
             new InputIdentificationReportSectionProvider(),
             new CalculationSettingsReportSectionProvider(),
+            new StageResultsReportSectionProvider(),
             new ExecutionTimelineReportSectionProvider(),
             new StageDetailsReportSectionProvider(),
             new JobStatusReportSectionProvider(),

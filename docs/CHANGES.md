@@ -5,6 +5,211 @@
 
 ---
 
+## v0.82.0（2026-11-28）：确定性 Markdown 渲染器和报告结构
+
+### 版本
+
+- 当前版本：`0.82.0`
+- 日期：`2026-11-28`
+- 版本类型：新增功能
+
+### 改动目的
+
+实现全过程计算档案包第 10 步。把 `ReportDocument` 渲染为确定性 Markdown，
+建立接近科研报告阅读顺序的章节结构，并让科学数值和科学陈述必须携带证据或
+工件引用。没有证据引用的内容不得自动写成科学结论。
+
+### 核心原则
+
+```text
+渲染器只消费 ReportDocument
+不访问证据快照、仓储、服务器文件或实时作业状态
+不包含 Workflow、程序或化学领域分支
+固定 ReportDocument 多次渲染得到字节一致 Markdown
+输出固定使用 LF、UTF-8 无 BOM
+文件末尾固定只有一个换行
+科学数值行必须携带证据或工件引用
+科学陈述必须携带证据引用
+没有证据引用的内容由渲染器省略并写入证据引用审计
+```
+
+### 新增文件
+
+```text
+src/ChemSculptor.Reporting/ReportMarkdownRenderer.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.StageResults.cs
+docs/Tutorials/Calculation-Run-Archive-Step-10-Deterministic-Markdown-Tutorial.md
+```
+
+### 扩展文件
+
+```text
+src/ChemSculptor.Reporting/ReportDocument.cs
+src/ChemSculptor.Reporting/ReportSectionProviderContracts.cs
+src/ChemSculptor.Reporting/ReportSectionProviderHelpers.cs
+src/ChemSculptor.Reporting/ReportSectionComposer.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.Overview.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.Execution.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.Archive.cs
+src/ChemSculptor.Agent/AgentServiceRegistration.cs
+tests/ChemSculptor.Core.Tests/GenericReportSectionProviderTests.cs
+tests/ChemSculptor.Core.Tests/ReportContractTests.cs
+```
+
+### 证据引用契约
+
+`ReportEvidenceReference` 保存：
+
+```text
+EvidenceId
+EvidenceType
+SourceId
+ArtifactId
+Location
+Description
+```
+
+`ReportContentBlock` 新增：
+
+```text
+IsScientificClaim
+EvidenceReferences
+```
+
+`ReportDataRow` 新增：
+
+```text
+IsScientificValue
+EvidenceReferences
+```
+
+科学数值行引用 `CalculationResult`、`CalculationJob`、`Validation`、
+`ParameterAudit` 或 `Artifact`。文件长度、SHA-256、输入摘要和能量值都通过
+对应记录或工件标识追踪到持久化证据。
+
+### 新增阶段结果章节
+
+新增 `stage-results`，在“计算设定”之后输出：
+
+```text
+阶段结果汇总
+  阶段顺序、状态、时间、作业数、失败/取消数、验证通过数
+
+阶段作业结果
+  阶段、JobId、尝试、状态、程序、方法、基组、能量、单位、
+  正常结束、SCF 收敛、SCF 迭代、验证
+```
+
+每个包含规范化结果的作业行标记为科学数值行，并引用：
+
+```text
+job:<JobId>
+result:<JobId>
+validation:<JobId>
+audit:<JobId>
+```
+
+默认通用章节因此由 12 个增加到 13 个。
+
+### Markdown 报告结构
+
+主章节固定为：
+
+```text
+案例概况
+1. 输入识别
+2. 计算设定
+3. 各阶段结果
+4. 异常与修正
+5. 文件位置
+6. 复现方法
+7. 局限
+```
+
+附录固定为：
+
+```text
+附录 A：执行时间线
+附录 B：阶段详情
+附录 C：作业状态
+附录 D：验证
+附录 E：证据引用审计
+```
+
+未进入固定布局的后续章节输出到“其他章节”，因此新增领域提供者不需要
+修改渲染器布局。
+
+### 确定性规则
+
+```text
+章节按固定布局分组
+章节内内容块按提供者输出顺序
+键值表按字段名 Ordinal 排序
+表格列顺序由提供者固定
+证据引用按 EvidenceId Ordinal 排序
+表格单元格统一转义竖线和换行
+Markdown 行尾空格统一移除
+换行统一为 LF
+文件使用 UTF-8 无 BOM
+末尾统一保留一个换行
+Document.CreatedAt 使用证据时间截面
+```
+
+固定 `ReportDocument` 重复渲染时，字符串和写入文件后的字节完全一致。
+
+### 未引用内容处理
+
+```text
+IsScientificValue = true 且没有证据引用
+  → 该表格行不输出
+  → 计入“未引用并省略”
+  → 写入“未作为科学结论输出的内容”
+
+IsScientificClaim = true 且没有证据引用
+  → 该段落不输出为科学结论
+  → 写入“未作为科学结论输出的内容”
+```
+
+证据引用审计始终输出：
+
+```text
+科学数值行数量
+已引用数量
+未引用并省略数量
+未作为科学结论输出的内容清单
+```
+
+### 验证
+
+```text
+Release 构建：0 警告，0 错误
+Core 测试：369/369 通过
+新增 4 项测试覆盖：
+  所有科学数值行和科学陈述都携带证据引用
+  固定快照多次渲染得到字节一致 Markdown
+  写入文件为 UTF-8 无 BOM 且换行固定
+  没有证据引用的科学陈述和科学数值行被省略并审计
+```
+
+### 边界
+
+```text
+不组装成果包
+不生成 checksums.sha256
+不接入 API 或 WinForms
+不持久化 ReportDocument
+不实现 LaTeX 或 PDF 渲染
+不修改科学点集合语义
+不开始第 11 步
+```
+
+### 教程
+
+```text
+docs/Tutorials/Calculation-Run-Archive-Step-10-Deterministic-Markdown-Tutorial.md
+```
+
+---
 ## v0.81.0（2026-11-28）：通用报告章节提供者
 
 ### 版本

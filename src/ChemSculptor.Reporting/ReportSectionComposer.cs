@@ -143,6 +143,8 @@ public sealed class ReportSectionComposer : IReportSectionComposer
         document.Metadata["report.section.count"] =
             sections.Count.ToString(
                 System.Globalization.CultureInfo.InvariantCulture);
+        document.Metadata["report.summary.evidence"] =
+            ResolveSummaryEvidence(snapshot);
 
         if (requestedIds.Count > 0)
         {
@@ -167,6 +169,22 @@ public sealed class ReportSectionComposer : IReportSectionComposer
             });
         document.DocumentId = "report-" + identityHash.Substring(0, 32);
         return document;
+    }
+
+    private static string ResolveSummaryEvidence(
+        ReportEvidenceSnapshot snapshot)
+    {
+        if (!string.IsNullOrWhiteSpace(snapshot.ScientificResult?.Summary))
+        {
+            return "scientific-result:" + snapshot.ResultId;
+        }
+
+        if (snapshot.HasCalculationHistory)
+        {
+            return "workflow:" + snapshot.RootWorkflowId;
+        }
+
+        return "snapshot:" + snapshot.SnapshotId;
     }
 
     private static string ResolveTitle(ReportEvidenceSnapshot snapshot)

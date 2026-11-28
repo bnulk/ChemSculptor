@@ -16,19 +16,36 @@ internal sealed class CaseOverviewReportSectionProvider
     public ReportSection Build(ReportEvidenceSnapshot snapshot)
     {
         List<ReportContentBlock> blocks = new List<ReportContentBlock>();
-        string summary = !string.IsNullOrWhiteSpace(
-                snapshot.ScientificResult?.Summary)
+        bool hasScientificSummary = !string.IsNullOrWhiteSpace(
+            snapshot.ScientificResult?.Summary);
+        string summary = hasScientificSummary
             ? snapshot.ScientificResult!.Summary
             : !string.IsNullOrWhiteSpace(snapshot.WorkflowLedger?.Goal)
                 ? snapshot.WorkflowLedger!.Goal
                 : "报告仅包含已持久化的科学成果和计算过程证据。";
 
-        blocks.Add(ReportSectionProviderHelpers.Paragraph(
-            "case-overview.summary",
-            "案例摘要",
-            summary));
+        ReportContentBlock summaryBlock =
+            ReportSectionProviderHelpers.Paragraph(
+                "case-overview.summary",
+                "案例摘要",
+                summary);
+        if (hasScientificSummary)
+        {
+            summaryBlock.IsScientificClaim = true;
+            summaryBlock.EvidenceReferences.Add(
+                ReportSectionProviderHelpers.ScientificResultReference(
+                    snapshot.ResultId));
+        }
+        else
+        {
+            summaryBlock.EvidenceReferences.Add(
+                ReportSectionProviderHelpers.SnapshotReference(snapshot));
+        }
 
-        blocks.Add(ReportSectionProviderHelpers.KeyValueGrid(
+        blocks.Add(summaryBlock);
+
+        ReportContentBlock identityBlock =
+            ReportSectionProviderHelpers.KeyValueGrid(
             "case-overview.identity",
             "报告身份",
             new[]
@@ -71,7 +88,10 @@ internal sealed class CaseOverviewReportSectionProvider
                 Pair(
                     "证据问题",
                     snapshot.Issues.Count.ToString(CultureInfo.InvariantCulture))
-            }));
+            });
+        identityBlock.EvidenceReferences.Add(
+            ReportSectionProviderHelpers.SnapshotReference(snapshot));
+        blocks.Add(identityBlock);
 
         if (snapshot.ScientificResult == null)
         {
@@ -129,19 +149,37 @@ internal sealed class InputIdentificationReportSectionProvider
         {
             List<ReportDataRow> rows = points
                 .OrderBy(point => point.Id, StringComparer.Ordinal)
-                .Select(point => ReportSectionProviderHelpers.Row(
-                    point.Id,
-                    point.Name,
-                    ReportSectionProviderHelpers.PointKind(point),
-                    point.Status.ToString(),
-                    point.CalculationJobId,
-                    ReportSectionProviderHelpers.AtomCount(point),
-                    point.ElectronicState?.Charge.ToString(
-                        CultureInfo.InvariantCulture) ?? string.Empty,
-                    point.ElectronicState?.Multiplicity.ToString(
-                        CultureInfo.InvariantCulture) ?? string.Empty,
-                    ReportSectionProviderHelpers.ElectronicState(point),
-                    point.Geometry?.CanonicalHash ?? string.Empty))
+                .Select(point =>
+                {
+                    List<ReportEvidenceReference> references =
+                        new List<ReportEvidenceReference>
+                        {
+                            ReportSectionProviderHelpers.PointReference(
+                                point.Id)
+                        };
+                    if (!string.IsNullOrWhiteSpace(
+                        point.CalculationJobId))
+                    {
+                        references.Add(
+                            ReportSectionProviderHelpers.JobReference(
+                                point.CalculationJobId));
+                    }
+
+                    return ReportSectionProviderHelpers.ScientificRow(
+                        references,
+                        point.Id,
+                        point.Name,
+                        ReportSectionProviderHelpers.PointKind(point),
+                        point.Status.ToString(),
+                        point.CalculationJobId,
+                        ReportSectionProviderHelpers.AtomCount(point),
+                        point.ElectronicState?.Charge.ToString(
+                            CultureInfo.InvariantCulture) ?? string.Empty,
+                        point.ElectronicState?.Multiplicity.ToString(
+                            CultureInfo.InvariantCulture) ?? string.Empty,
+                        ReportSectionProviderHelpers.ElectronicState(point),
+                        point.Geometry?.CanonicalHash ?? string.Empty);
+                })
                 .ToList();
 
             blocks.Add(ReportSectionProviderHelpers.Table(
@@ -191,17 +229,25 @@ internal sealed class InputIdentificationReportSectionProvider
                     "SHA-256",
                     "状态"
                 },
-                inputFiles.Select(file => ReportSectionProviderHelpers.Row(
-                    file.ArtifactId,
-                    file.StageId,
-                    file.CalculationJobId,
-                    file.AttemptNumber.ToString(CultureInfo.InvariantCulture),
-                    file.Role.ToString(),
-                    file.PackagePath,
-                    file.MediaType,
-                    ReportSectionProviderHelpers.FormatLength(file.Length),
-                    file.Sha256,
-                    file.Status.ToString()))));
+                inputFiles.Select(file =>
+                    ReportSectionProviderHelpers.ScientificRow(
+                        new[]
+                        {
+                            ReportSectionProviderHelpers.ArtifactReference(
+                                file)
+                        },
+                        file.ArtifactId,
+                        file.StageId,
+                        file.CalculationJobId,
+                        file.AttemptNumber.ToString(
+                            CultureInfo.InvariantCulture),
+                        file.Role.ToString(),
+                        file.PackagePath,
+                        file.MediaType,
+                        ReportSectionProviderHelpers.FormatLength(
+                            file.Length),
+                        file.Sha256,
+                        file.Status.ToString()))));
         }
 
         if (points.Count == 0 && inputFiles.Count == 0)
@@ -294,7 +340,21 @@ internal sealed class CalculationSettingsReportSectionProvider
                 jobs.Select(job =>
                 {
                     CalculationSpec? spec = job.Job?.Spec;
-                    return ReportSectionProviderHelpers.Row(
+                    List<ReportEvidenceReference> references =
+                        new List<ReportEvidenceReference>
+                        {
+                            ReportSectionProviderHelpers.JobReference(
+                                job.JobId)
+                        };
+                    if (job.ParameterAudit != null)
+                    {
+                        references.Add(
+                            ReportSectionProviderHelpers
+                                .ParameterAuditReference(job.JobId));
+                    }
+
+                    return ReportSectionProviderHelpers.ScientificRow(
+                        references,
                         job.JobId,
                         job.StageId,
                         spec?.TaskType.ToString()
@@ -335,7 +395,12 @@ internal sealed class CalculationSettingsReportSectionProvider
                 .ResolvedParameters
                 .OrderBy(item => item.Key, StringComparer.Ordinal))
             {
-                parameterRows.Add(ReportSectionProviderHelpers.Row(
+                parameterRows.Add(ReportSectionProviderHelpers.ScientificRow(
+                    new[]
+                    {
+                        ReportSectionProviderHelpers.ParameterAuditReference(
+                            job.JobId)
+                    },
                     job.JobId,
                     parameter.Key,
                     parameter.Value,
@@ -354,7 +419,12 @@ internal sealed class CalculationSettingsReportSectionProvider
                 .OrderBy(item => item.Key, StringComparer.Ordinal)
                 .ThenBy(item => item.RawKeyword, StringComparer.Ordinal))
             {
-                parameterRows.Add(ReportSectionProviderHelpers.Row(
+                parameterRows.Add(ReportSectionProviderHelpers.ScientificRow(
+                    new[]
+                    {
+                        ReportSectionProviderHelpers.ParameterAuditReference(
+                            job.JobId)
+                    },
                     job.JobId,
                     keyword.Key,
                     keyword.Value,

@@ -55,9 +55,13 @@ public class ReportContractTests
         Assert.Equal(
             ReportContentBlockKind.Table,
             documentRoundTrip.Sections[0].Blocks[0].Kind);
+        ReportDataRow roundTripRow =
+            documentRoundTrip.Sections[0].Blocks[0].Rows[0];
+        Assert.Equal("1.0000", roundTripRow.Cells[0]);
+        Assert.True(roundTripRow.IsScientificValue);
         Assert.Equal(
-            "1.0000",
-            documentRoundTrip.Sections[0].Blocks[0].Rows[0].Cells[0]);
+            "result:job-1",
+            roundTripRow.EvidenceReferences[0].EvidenceId);
 
         Assert.Equal(manifest.PackageId, manifestRoundTrip.PackageId);
         Assert.Equal(
@@ -504,8 +508,17 @@ public class ReportContractTests
         table.Title = "性质";
         table.Columns.Add("数值");
 
-        ReportDataRow row = new ReportDataRow();
+        ReportDataRow row = new ReportDataRow
+        {
+            IsScientificValue = true
+        };
         row.Cells.Add("1.0000");
+        row.EvidenceReferences.Add(new ReportEvidenceReference
+        {
+            EvidenceId = "result:job-1",
+            EvidenceType = "CalculationResult",
+            SourceId = "job-1"
+        });
         table.Rows.Add(row);
 
         ReportSection section = new ReportSection();

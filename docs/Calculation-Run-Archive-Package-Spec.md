@@ -1331,3 +1331,84 @@ Gaussian 专用类型
 ```
 
 第 10 步以本步生成的 `ReportDocument` 为输入实现确定性 Markdown 渲染器。
+## 27. 第 10 步实现状态
+
+第 10 步“确定性 Markdown 渲染器和报告结构”已经实现：
+
+```text
+新增 IReportMarkdownRenderer
+新增 ReportMarkdownRenderer
+新增 ReportEvidenceReference
+ReportContentBlock 支持科学陈述和证据引用
+ReportDataRow 支持科学数值和证据引用
+新增 stage-results 章节
+默认通用章节由 12 个增加到 13 个
+```
+
+### 27.1 主报告结构
+
+```text
+案例概况
+1. 输入识别
+2. 计算设定
+3. 各阶段结果
+4. 异常与修正
+5. 文件位置
+6. 复现方法
+7. 局限
+```
+
+附录：
+
+```text
+附录 A：执行时间线
+附录 B：阶段详情
+附录 C：作业状态
+附录 D：验证
+附录 E：证据引用审计
+```
+
+没有进入固定布局的后续章节输出到“其他章节”，渲染器不需要随新增 Workflow
+修改。
+
+### 27.2 证据引用规则
+
+```text
+科学数值行必须设置 IsScientificValue = true
+科学数值行必须包含至少一个 ReportEvidenceReference
+科学陈述必须设置 IsScientificClaim = true
+科学陈述必须包含至少一个 ReportEvidenceReference
+```
+
+没有证据引用的科学数值行不输出。没有证据引用的科学陈述不作为科学结论输出。
+两者都会记录到证据引用审计附录。
+
+### 27.3 Markdown 确定性
+
+```text
+固定章节布局
+固定内容块顺序
+固定键值表字段顺序
+固定表格列顺序
+固定证据引用顺序
+固定 LF 换行
+固定 UTF-8 无 BOM
+固定末尾单换行
+不使用当前时间
+```
+
+给定固定 `ReportDocument`，多次渲染必须得到字节一致的 `report.md`。
+
+### 27.4 本步边界
+
+```text
+不组装档案目录或压缩包
+不复制文件
+不生成包内 manifest.json 或 checksums.sha256
+不接入 API、WinForms 或客户端下载
+不持久化 ReportDocument
+不实现 LaTeX、PDF 或 DOCX 渲染
+```
+
+第 11 步在此通用报告结构和渲染器之上增加领域章节提供者。通用组合器和
+Markdown 渲染器不需要因吸收光谱、NTO 或其他领域内容而修改。

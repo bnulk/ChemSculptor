@@ -49,6 +49,9 @@ public static class AgentServiceRegistration
             IReportSectionComposer,
             ReportSectionComposer>(services);
         ServiceCollectionServiceExtensions.AddSingleton<
+            IReportMarkdownRenderer,
+            ReportMarkdownRenderer>(services);
+        ServiceCollectionServiceExtensions.AddSingleton<
             IScientificWorkflowInventoryService,
             ScientificWorkflowInventoryService>(services);
         ServiceCollectionServiceExtensions.AddSingleton<ITaskInterpreter, RuleBasedTaskInterpreter>(

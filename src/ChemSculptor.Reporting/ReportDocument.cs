@@ -114,6 +114,16 @@ public sealed class ReportContentBlock
     public List<ReportContentFileReference> Files { get; set; } =
         new List<ReportContentFileReference>();
 
+    /// <summary>
+    /// 该内容块是否表达科学结论。
+    /// 为 true 时必须提供证据引用，否则渲染器不得把它作为科学结论输出。
+    /// </summary>
+    public bool IsScientificClaim { get; set; }
+
+    /// <summary>支持该内容块的证据引用。</summary>
+    public List<ReportEvidenceReference> EvidenceReferences { get; set; } =
+        new List<ReportEvidenceReference>();
+
     /// <summary>内容块附加信息，例如单位、图注和生成参数。</summary>
     public Dictionary<string, string> Metadata { get; set; } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -125,9 +135,44 @@ public sealed class ReportDataRow
     /// <summary>按列顺序保存的单元格文本。</summary>
     public List<string> Cells { get; set; } = new List<string>();
 
+    /// <summary>
+    /// 该行是否包含科学数值。
+    /// 为 true 时必须提供证据引用，否则渲染器不得把该行作为科学结果输出。
+    /// </summary>
+    public bool IsScientificValue { get; set; }
+
+    /// <summary>支持该行数值的证据或工件引用。</summary>
+    public List<ReportEvidenceReference> EvidenceReferences { get; set; } =
+        new List<ReportEvidenceReference>();
+
     /// <summary>行附加信息。</summary>
     public Dictionary<string, string> Metadata { get; set; } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// 报告内容或数值所依据的稳定证据引用。
+/// 引用必须指向持久化证据、科学数据记录或文件工件，不能使用显示文本代替。
+/// </summary>
+public sealed class ReportEvidenceReference
+{
+    /// <summary>稳定证据引用标识，例如 job:job-1 或 artifact:artifact-1。</summary>
+    public string EvidenceId { get; set; } = string.Empty;
+
+    /// <summary>证据类别。</summary>
+    public string EvidenceType { get; set; } = string.Empty;
+
+    /// <summary>来源记录标识。</summary>
+    public string SourceId { get; set; } = string.Empty;
+
+    /// <summary>文件工件标识；不是文件时为空。</summary>
+    public string ArtifactId { get; set; } = string.Empty;
+
+    /// <summary>证据位置、包内路径或记录字段。</summary>
+    public string Location { get; set; } = string.Empty;
+
+    /// <summary>可选的证据说明。</summary>
+    public string Description { get; set; } = string.Empty;
 }
 
 /// <summary>报告内容块引用的成果包文件。</summary>

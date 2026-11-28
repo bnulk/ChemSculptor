@@ -260,6 +260,175 @@ public class GenericReportSectionProviderTests
                 ReportSectionIds.CalculationSettings)));
     }
 
+    /// <summary>所有科学数值行和科学陈述都必须带证据引用。</summary>
+    [Fact]
+    public void AllScientificContentCarriesEvidenceReferences()
+    {
+        ReportDocument document = CreateComposer().Compose(CreateSnapshot());
+
+        foreach (ReportSection section in document.Sections)
+        {
+            foreach (ReportContentBlock block in section.Blocks)
+            {
+                if (block.IsScientificClaim)
+                {
+                    Assert.NotEmpty(block.EvidenceReferences);
+                }
+
+                foreach (ReportDataRow row in block.Rows
+                    .Where(row => row.IsScientificValue))
+                {
+                    Assert.NotEmpty(row.EvidenceReferences);
+                }
+            }
+        }
+
+        ReportSection stageResults = Section(
+            document,
+            ReportSectionIds.StageResults);
+        ReportContentBlock jobResults = Assert.Single(
+            stageResults.Blocks,
+            block => block.Id == "stage-results.jobs");
+        Assert.Contains(jobResults.Rows, row => row.IsScientificValue);
+        Assert.Contains(
+            jobResults.Rows.SelectMany(row => row.EvidenceReferences),
+            reference => reference.EvidenceId == "result:job-a");
+    }
+
+    /// <summary>固定快照必须渲染为字节一致的 UTF-8 Markdown。</summary>
+    [Fact]
+    public async Task RendersByteIdenticalMarkdownForFixedSnapshot()
+    {
+        ReportDocument document = CreateComposer().Compose(CreateSnapshot());
+        ReportMarkdownRenderer renderer = new ReportMarkdownRenderer();
+
+        string first = renderer.Render(document);
+        string second = renderer.Render(document);
+
+        Assert.Equal(first, second);
+        Assert.DoesNotContain("\r", first);
+        Assert.EndsWith("\n", first);
+        Assert.Contains("## 1. 输入识别", first);
+        Assert.Contains("## 2. 计算设定", first);
+        Assert.Contains("## 3. 各阶段结果", first);
+        Assert.Contains("## 4. 异常与修正", first);
+        Assert.Contains("## 5. 文件位置", first);
+        Assert.Contains("## 6. 复现方法", first);
+        Assert.Contains("## 7. 局限", first);
+        Assert.Contains("job:job-a", first);
+        Assert.Contains("artifact:artifact-output", first);
+        Assert.Contains("validation:job-a", first);
+        Assert.Contains("附录 E：证据引用审计", first);
+
+        string filePath = Path.Combine(
+            Path.GetTempPath(),
+            "chemsculptor-report-" + Guid.NewGuid().ToString("N") + ".md");
+        try
+        {
+            await renderer.RenderToFileAsync(document, filePath);
+            byte[] firstBytes = await File.ReadAllBytesAsync(filePath);
+
+            await renderer.RenderToFileAsync(document, filePath);
+            byte[] secondBytes = await File.ReadAllBytesAsync(filePath);
+
+            Assert.Equal(firstBytes, secondBytes);
+            Assert.False(
+                firstBytes.Length >= 3
+                && firstBytes[0] == 0xEF
+                && firstBytes[1] == 0xBB
+                && firstBytes[2] == 0xBF);
+        }
+        finally
+        {
+            if (File.Exists(filePath))
+            {
+                File.Delete(filePath);
+            }
+        }
+    }
+
+    /// <summary>没有证据引用的科学陈述不得输出为科学结论。</summary>
+    [Fact]
+    public void SuppressesScientificClaimsWithoutEvidenceReferences()
+    {
+        ReportDocument document = CreateComposer().Compose(CreateSnapshot());
+        ReportSection overview = Section(
+            document,
+            ReportSectionIds.CaseOverview);
+        ReportContentBlock claim = new ReportContentBlock
+        {
+            Id = "unsupported.claim",
+            Kind = ReportContentBlockKind.Paragraph,
+            Title = "不可证明的解释",
+            Text = "SENTINEL_UNSUPPORTED_SCIENTIFIC_CLAIM",
+            IsScientificClaim = true
+        };
+        overview.Blocks.Add(claim);
+
+        ReportMarkdownRenderer renderer = new ReportMarkdownRenderer();
+        string suppressed = renderer.Render(document);
+
+        Assert.DoesNotContain(
+            "SENTINEL_UNSUPPORTED_SCIENTIFIC_CLAIM",
+            suppressed);
+        Assert.Contains("未作为科学结论输出的内容", suppressed);
+        Assert.Contains("unsupported.claim", suppressed);
+
+        claim.EvidenceReferences.Add(new ReportEvidenceReference
+        {
+            EvidenceId = "test:evidence",
+            EvidenceType = "TestEvidence",
+            SourceId = "test-evidence"
+        });
+        string supported = renderer.Render(document);
+
+        Assert.Contains(
+            "SENTINEL_UNSUPPORTED_SCIENTIFIC_CLAIM",
+            supported);
+        Assert.Contains("test:evidence", supported);
+    }
+
+    /// <summary>没有证据引用的科学数值行不得输出为科学结果。</summary>
+    [Fact]
+    public void SuppressesScientificTableRowsWithoutEvidenceReferences()
+    {
+        ReportDocument document = CreateComposer().Compose(CreateSnapshot());
+        ReportSection overview = Section(
+            document,
+            ReportSectionIds.CaseOverview);
+        ReportContentBlock table = new ReportContentBlock
+        {
+            Id = "unsupported.numeric-table",
+            Kind = ReportContentBlockKind.Table,
+            Title = "未引用数值",
+            Columns = new List<string> { "数值" }
+        };
+        ReportDataRow row = new ReportDataRow
+        {
+            IsScientificValue = true
+        };
+        row.Cells.Add("SENTINEL_UNREFERENCED_NUMBER");
+        table.Rows.Add(row);
+        overview.Blocks.Add(table);
+
+        ReportMarkdownRenderer renderer = new ReportMarkdownRenderer();
+        string suppressed = renderer.Render(document);
+
+        Assert.DoesNotContain("SENTINEL_UNREFERENCED_NUMBER", suppressed);
+        Assert.Contains("科学数值行缺少证据引用", suppressed);
+
+        row.EvidenceReferences.Add(new ReportEvidenceReference
+        {
+            EvidenceId = "result:test",
+            EvidenceType = "CalculationResult",
+            SourceId = "test"
+        });
+        string supported = renderer.Render(document);
+
+        Assert.Contains("SENTINEL_UNREFERENCED_NUMBER", supported);
+        Assert.Contains("result:test", supported);
+    }
+
     /// <summary>报告程序集不得引用吸收光谱、NTO 或 Gaussian 专用类型。</summary>
     [Fact]
     public void ReportingAssemblyHasNoDomainSpecificTypeReferences()
