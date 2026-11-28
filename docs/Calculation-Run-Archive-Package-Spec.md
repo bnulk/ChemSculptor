@@ -1412,3 +1412,115 @@ ReportDataRow 支持科学数值和证据引用
 
 第 11 步在此通用报告结构和渲染器之上增加领域章节提供者。通用组合器和
 Markdown 渲染器不需要因吸收光谱、NTO 或其他领域内容而修改。
+## 28. 第 11 步实现状态
+
+第 11 步“领域章节提供者”已经实现：
+
+```text
+新增独立项目 ChemSculptor.Reporting.Domains
+新增 ReportDomainEvidenceSet
+新增 IReportDomainSectionProvider
+新增 ReportDomainSectionComposer
+新增单点、优化、稳定性、振动分析、TDDFT、吸收光谱和 NTO 提供者
+通用 ChemSculptor.Reporting 项目保持不变
+```
+
+### 28.1 通用层与领域层边界
+
+```text
+ChemSculptor.Reporting
+  ReportSectionProvider
+  ReportSectionComposer
+  ReportMarkdownRenderer
+  ReportDocument / ReportContentBlock
+
+ChemSculptor.Reporting.Domains
+  ReportDomainEvidenceSet
+  IReportDomainSectionProvider
+  ReportDomainSectionComposer
+  七个领域提供者
+```
+
+通用层不得引用：
+
+```text
+OptimizationResult
+FrequencyAnalysisResult
+TddftCalculationResult
+AbsorptionSpectrumSubmissionResult
+NtoWorkflowResult
+WavefunctionStabilityResult
+```
+
+领域层可以引用 Compute、Anomaly 和 ScientificData 的专用类型。
+
+### 28.2 领域章节标识
+
+```text
+domain-single-point
+domain-optimization
+domain-stability
+domain-frequency
+domain-tddft
+domain-absorption-spectrum
+domain-nto
+```
+
+领域章节追加在通用章节之后。Markdown 渲染器将未进入固定布局的章节输出到
+“其他章节”，因此通用渲染器不需要修改。
+
+### 28.3 专业内容
+
+```text
+单点
+  能量、单位、SCF 收敛、SCF 迭代和验证
+
+优化
+  最终能量、最终收敛指标、最终几何、步数和失败类别
+
+稳定性
+  稳定性状态、不稳定类型、本征值、S² 和跃迁分量
+
+振动分析
+  振动模式、虚频数、最低频率、是否极小点和热化学校正
+
+TDDFT
+  基态能量、激发态、波长、振子强度、S² 和轨道跃迁
+
+吸收光谱
+  工作流模式、最强吸收态、波长、振子强度和归档激发态
+
+NTO
+  状态、波长、振子强度、NTO 权重、文件位置、备注和诊断
+```
+
+### 28.4 吸收光谱回退
+
+吸收光谱领域提供者可以从已归档的
+`ScientificObservable.Kind = Spectrum` 读取 `TextValue` 中的激发态 JSON。
+这保证服务重启后仍能从科学成果重建吸收态章节。
+
+### 28.5 NTO 权重
+
+NTO 章节固定输出“NTO 权重”列。权重来自 `NtoWeightEvidence`：
+
+```text
+权重证据存在 → 输出权重值和来源引用
+权重证据不存在 → 输出“未解析”
+```
+
+权重缺失不得解释为零权重。当前 NTO 输出解析器尚未提取 Gaussian 权重，
+后续填充领域证据即可，无需修改通用报告层。
+
+### 28.6 本步边界
+
+```text
+不组装档案目录或压缩包
+不复制文件
+不生成包内 manifest.json 或 checksums.sha256
+不接入 API、WinForms 或客户端下载
+不持久化 ReportDomainEvidenceSet
+不修改通用 Reporting 项目
+```
+
+第 12 步以通用文档和领域章节文档为输入，实现成果包组装器。

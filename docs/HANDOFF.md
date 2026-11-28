@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-全过程计算档案包第 10 步已完成。
+全过程计算档案包第 11 步已完成。
 
 ```text
 已冻结 Calculation Run Archive Package 规范
@@ -224,6 +224,27 @@ Markdown 固定 LF、UTF-8 无 BOM，末尾只有一个换行
 本阶段不组装成果包、不接入 API、WinForms 或客户端下载
 ```
 
+第 11 步领域章节提供者已完成：
+
+```text
+新增独立项目 ChemSculptor.Reporting.Domains
+新增 ReportDomainEvidenceSet 和领域章节契约
+新增 ReportDomainSectionComposer
+新增单点、优化、稳定性、振动分析、TDDFT、吸收光谱和 NTO 提供者
+优化章节展示能量、收敛指标和最终几何
+稳定性章节展示状态、不稳定类型、本征向量和跃迁分量
+振动分析章节展示频率、虚频、热化学校正和验证
+TDDFT 章节展示基态能量、激发态、波长、振子强度和轨道跃迁
+吸收光谱章节支持显式工作流结果和已归档光谱观测值回退
+NTO 章节展示状态、波长、振子强度、NTO 权重、文件位置和备注
+领域章节支持 RequestedSectionIds 过滤
+领域组合保留通用章节并确定性重算 DocumentId
+Markdown 渲染器自动把领域章节放入“其他章节”
+通用 Reporting 项目没有新增领域专用类型引用
+新增 10 项测试和第 11 步教程
+本阶段不组装成果包、不接入 API、WinForms 或客户端下载
+```
+
 计算成果包与报告生成层第 0 步已完成。
 
 ```text
@@ -364,7 +385,7 @@ NTO 当前只支持 Gaussian TDDFT 源结果
 报告层尚未复制文件或组装成果包
 报告层成果包清单当前只定义数据结构，不执行文件复制和包内清单生成
 Api 和 WinForms 尚未接入新报告层
-全过程档案第 1 至 10 步已完成
+全过程档案第 1 至 11 步已完成
 当前保存仍以最新作业和最终科学点成果包为主
 作业清单已支持完整枚举和筛选
 科学成果、科学点、来源作业和运行目录的缺失关联审计已实现
@@ -374,6 +395,7 @@ Api 和 WinForms 尚未接入新报告层
 全过程报告证据快照、来源指纹和确定性快照摘要已实现
 全过程通用报告章节提供者、章节组合器和领域无关性测试已实现
 全过程确定性 Markdown 渲染、报告结构和证据引用审计已实现
+全过程领域章节提供者和独立领域报告项目已实现
 全过程文件复制、成果包组装和客户端下载尚未实现
 ```
 
@@ -381,7 +403,7 @@ Api 和 WinForms 尚未接入新报告层
 
 ```text
 Release 构建：0 警告，0 错误
-测试：369/369 通过
+测试：379/379 通过
 真实 Gaussian 16：3/3 通过
 真实 Gaussian opt freq：1/1 通过
 真实 Gaussian O2 稳定性修正：1/1 通过
@@ -403,20 +425,19 @@ Release 构建：0 警告，0 错误
 尚未完成优化成果包下载和客户端科学摘要闭环
 尚未实现成果包组装器
 尚未接入成果包 API 和客户端保存
-尚未以吸收光谱和 NTO 作为内容提供者验收通用层
 尚未生成包内 manifest.json 与 checksums.sha256
 尚未实现全过程档案 API 和客户端下载
 ```
 
 ## 下一步精确任务
 
-下一步精确任务：全过程档案第 10 步已完成，等待用户确认是否进入第 11 步。
+下一步精确任务：全过程档案第 11 步已完成，等待用户确认是否进入第 12 步。
 
 ```text
-第 11 步目标：实现领域章节提供者，在通用章节之外增加吸收光谱、NTO
-或其他领域内容，同时保持通用组合器和 Markdown 渲染器不变。
-领域提供者只能消费已冻结证据快照或明确的领域结果，不得重算计算数据。
-当前第 10 步已完成，不在未确认前修改成果包组装、API 或客户端。
+第 12 步目标：实现成果包组装器，把 ReportDocument、report.md、证据快照
+和已验证文件复制到确定性的档案目录结构。
+组装器只能消费已冻结文档、证据快照和文件清单，不得重新发现文件或重算摘要。
+当前第 11 步已完成，不在未确认前修改 API 或客户端。
 ```
 
 历史阶段建议：
@@ -463,6 +484,34 @@ conversation.txt 是客户端会话记录
 ```text
 docs/PROJECT_STATE.md
 docs/CHANGES.md
+docs/HANDOFF.md
+```
+
+## 本次全过程档案第 11 步关联文件
+
+```text
+src/ChemSculptor.Reporting.Domains/ChemSculptor.Reporting.Domains.csproj
+src/ChemSculptor.Reporting.Domains/ReportDomainEvidenceSet.cs
+src/ChemSculptor.Reporting.Domains/ReportDomainSectionContracts.cs
+src/ChemSculptor.Reporting.Domains/DomainReportProviderHelpers.cs
+src/ChemSculptor.Reporting.Domains/DefaultReportDomainSectionProviders.cs
+src/ChemSculptor.Reporting.Domains/ReportDomainSectionComposer.cs
+src/ChemSculptor.Reporting.Domains/SinglePointReportSectionProvider.cs
+src/ChemSculptor.Reporting.Domains/OptimizationReportSectionProvider.cs
+src/ChemSculptor.Reporting.Domains/StabilityReportSectionProvider.cs
+src/ChemSculptor.Reporting.Domains/FrequencyReportSectionProvider.cs
+src/ChemSculptor.Reporting.Domains/TddftReportSectionProvider.cs
+src/ChemSculptor.Reporting.Domains/AbsorptionSpectrumReportSectionProvider.cs
+src/ChemSculptor.Reporting.Domains/NtoReportSectionProvider.cs
+src/ChemSculptor.Agent/AgentServiceRegistration.cs
+src/ChemSculptor.Agent/ChemSculptor.Agent.csproj
+tests/ChemSculptor.Core.Tests/ReportDomainSectionProviderTests.cs
+tests/ChemSculptor.Core.Tests/ChemSculptor.Core.Tests.csproj
+ChemSculptor.slnx
+docs/Tutorials/Calculation-Run-Archive-Step-11-Domain-Section-Providers-Tutorial.md
+docs/Calculation-Run-Archive-Package-Spec.md
+docs/CHANGES.md
+docs/PROJECT_STATE.md
 docs/HANDOFF.md
 ```
 

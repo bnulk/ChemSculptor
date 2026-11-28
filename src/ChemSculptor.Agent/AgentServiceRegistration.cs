@@ -2,6 +2,7 @@ using ChemSculptor.Compute;
 using ChemSculptor.Conversation;
 using ChemSculptor.Domain;
 using ChemSculptor.Reporting;
+using ChemSculptor.Reporting.Domains;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ChemSculptor.Agent;
@@ -51,6 +52,15 @@ public static class AgentServiceRegistration
         ServiceCollectionServiceExtensions.AddSingleton<
             IReportMarkdownRenderer,
             ReportMarkdownRenderer>(services);
+        foreach (IReportDomainSectionProvider provider
+            in DefaultReportDomainSectionProviders.Create())
+        {
+            ServiceCollectionServiceExtensions.AddSingleton<
+                IReportDomainSectionProvider>(services, provider);
+        }
+        ServiceCollectionServiceExtensions.AddSingleton<
+            IReportDomainSectionComposer,
+            ReportDomainSectionComposer>(services);
         ServiceCollectionServiceExtensions.AddSingleton<
             IScientificWorkflowInventoryService,
             ScientificWorkflowInventoryService>(services);

@@ -5,6 +5,181 @@
 
 ---
 
+## v0.83.0（2026-11-28）：领域报告章节提供者
+
+### 版本
+
+- 当前版本：`0.83.0`
+- 日期：`2026-11-28`
+- 版本类型：新增功能
+
+### 改动目的
+
+实现全过程计算档案包第 11 步。在通用报告层保持不变的前提下，建立独立的
+领域报告项目，为单点、几何优化、波函数稳定性、振动分析、TDDFT、吸收光谱
+和 NTO 增加专业章节。
+
+### 核心原则
+
+```text
+通用 ChemSculptor.Reporting 项目不引用领域专用类型
+领域类型只出现在 ChemSculptor.Reporting.Domains
+领域提供者通过 IReportDomainSectionProvider 扩展
+领域章节通过 ReportDomainSectionComposer 追加到通用 ReportDocument
+通用章节组合器和 Markdown 渲染器不修改
+Markdown 渲染器把领域章节放入“其他章节”
+领域章节仍使用 ReportContentBlock 和证据引用
+领域章节中的科学数值必须带证据引用
+```
+
+### 新增项目
+
+```text
+src/ChemSculptor.Reporting.Domains/ChemSculptor.Reporting.Domains.csproj
+```
+
+项目引用：
+
+```text
+ChemSculptor.Reporting
+ChemSculptor.Compute
+ChemSculptor.ScientificData
+ChemSculptor.Anomaly
+ChemSculptor.InputProcessor
+```
+
+### 新增领域证据集
+
+`ReportDomainEvidenceSet` 保存：
+
+```text
+RootWorkflowId
+Optimizations
+StabilityChecks
+Frequencies
+TddftResults
+AbsorptionSpectra
+NtoResults
+NtoWeights
+```
+
+通用报告层不知道这些字段。调用方在组装领域文档时显式传入证据集。
+
+### 领域章节
+
+```text
+domain-single-point
+  单点能量、SCF、收敛状态和验证
+
+domain-optimization
+  优化能量、最终收敛指标、最终几何和失败类别
+
+domain-stability
+  稳定性状态、不稳定类型、本征值、S² 和跃迁分量
+
+domain-frequency
+  振动频率、虚频、最低频率、是否为极小点、ZPE 和热化学校正
+
+domain-tddft
+  基态能量、激发态、波长、振子强度、S² 和轨道跃迁贡献
+
+domain-absorption-spectrum
+  吸收光谱模式、最强吸收态、波长、振子强度和激发态列表
+
+domain-nto
+  状态、波长、振子强度、NTO 权重、文件位置、备注和诊断
+```
+
+### 吸收光谱回退
+
+吸收光谱提供者支持两种来源：
+
+```text
+显式 AbsorptionSpectrumSubmissionResult
+已归档 ScientificObservable.Kind = Spectrum 的 TextValue
+```
+
+`TextValue` 中的 `TddftExcitedState` JSON 会被解析为吸收态表。因此即使服务重启
+后没有内存中的工作流结果，已归档吸收光谱仍能插入领域章节。
+
+### NTO 权重
+
+NTO 状态表固定包含“NTO 权重”列。
+
+```text
+NtoWeightEvidence 存在
+  → 输出权重值和来源引用
+
+NtoWeightEvidence 不存在
+  → 明确输出“未解析”
+  → 后处理不应把空值解释为权重为零
+```
+
+当前通用 NTO 输出解析器尚未提取 Gaussian NTO 权重；后续可在 NTO 解析层
+填充 `NtoWeights`，领域报告提供者不需要修改。
+
+### 领域组合
+
+`ReportDomainSectionComposer`：
+
+```text
+按领域提供者 Order 和 Id 排序
+校验重复领域章节标识
+支持 RequestedSectionIds 过滤
+只追加 AppliesTo 为 true 的章节
+保留通用章节原顺序
+设置领域提供者版本和章节数量
+根据通用 DocumentId 和领域章节内容重算 DocumentId
+```
+
+`DocumentId` 同时包含：
+
+```text
+通用 DocumentId
+领域提供者版本
+领域章节规范 JSON SHA-256
+领域章节标识集合
+```
+
+因此相同证据和领域章节重复组合得到相同标识和 Markdown。
+
+### 验证
+
+```text
+Release 构建：0 警告，0 错误
+Core 测试：379/379 通过
+新增 10 项测试覆盖：
+  单点工作流插入领域章节
+  优化展示能量、收敛指标和最终几何
+  opt freq 同时插入优化与振动分析章节
+  吸收光谱同时插入 TDDFT 与吸收光谱章节
+  NTO 展示状态、波长、振子强度、权重、文件和备注
+  稳定性展示本征向量和跃迁分量
+  吸收光谱从归档观测值回退插入
+  优化从科学成果元数据和最终几何回退插入
+  领域组合保留通用章节且结果确定
+  RequestedSectionIds 过滤领域章节
+```
+
+### 边界
+
+```text
+不组装成果包
+不复制文件
+不生成包内 manifest.json 或 checksums.sha256
+不接入 API 或 WinForms
+不持久化 ReportDomainEvidenceSet
+不修改通用 Reporting 项目
+不开始第 12 步
+```
+
+### 教程
+
+```text
+docs/Tutorials/Calculation-Run-Archive-Step-11-Domain-Section-Providers-Tutorial.md
+```
+
+---
 ## v0.82.0（2026-11-28）：确定性 Markdown 渲染器和报告结构
 
 ### 版本
