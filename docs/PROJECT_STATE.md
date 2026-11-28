@@ -3,7 +3,7 @@
 ## 当前版本
 
 ```text
-0.84.0
+0.85.0
 ```
 
 ## 文档维护原则
@@ -35,7 +35,7 @@ HANDOFF.md
 
 ```text
 Release 构建：0 警告，0 错误
-测试：388/388 通过
+测试：389/389 通过
 真实 Gaussian 16：3/3 通过
 真实 Gaussian opt freq：1/1 通过
 真实 Gaussian O2 稳定性修正：1/1 通过
@@ -95,7 +95,8 @@ ChemSculptor.Reporting
 科学成果、根工作流账本、因果关系图和完整文件清单构建快照，由 13 个通用
 提供者生成基础章节，再由独立领域项目补充单点、优化、稳定性、振动分析、
 TDDFT、吸收光谱和 NTO 专业章节。成果包组装器已经能够生成目录包、清单、
-校验文件与 ZIP；API 和客户端接入尚未实现。
+校验文件与 ZIP，Api 已提供创建包、状态、清单、单文件和 ZIP 下载入口；
+客户端保存接入尚未实现。
 
 计算成果包分为两个明确层次：
 
@@ -332,6 +333,7 @@ WinForms 已按清单保存完整成果包
 全过程档案第 10 步确定性 Markdown 渲染器和报告结构已实现
 全过程档案第 11 步领域章节提供者已实现
 全过程档案第 12 步成果包组装器已实现
+全过程档案第 13 步成果包 Api 已实现
 当前保存入口仍以最新作业和最终科学点成果包为主
 作业清单同时保留展示筛选结果和完整审计结果
 因果关系图包含完整作业清单，不使用界面展示筛选条件
@@ -385,7 +387,7 @@ Markdown 渲染器把领域章节放入“其他章节”，无需修改
 第 10 步：确定性 Markdown 渲染器和报告结构已完成
 第 11 步：领域章节提供者已完成
 第 12 步：成果包组装器已完成
-第 13 步：成果包 API 尚未实现
+第 13 步：成果包 API 已完成
 第 14 步：客户端完整保存尚未实现
 第 15 步：完整测试矩阵尚未实现
 第 16 步：真实长流程验收尚未实现
@@ -692,8 +694,27 @@ Markdown 渲染器自动把领域章节放入“其他章节”
 本阶段不接入 API、WinForms 或客户端下载
 ```
 
-第 12 步完成后，下一步是全过程档案第 13 步：成果包 API。
-不在未确认前进入客户端下载或科学结论修改。
+第 13 步已完成：
+
+```text
+新增 PackageEndpoints
+新增 ReportPackageApiService
+新增 PackageCreateRequest / PackageCreateResponse / PackageStatusResponse
+新增 ReportPackageStore
+新增 ReportPackageAccessor
+新增 POST /packages
+新增 GET /packages/{id}/status
+新增 GET /packages/{id}/manifest
+新增 GET /packages/{id}/files/{path}
+新增 GET /packages/{id}/zip
+PackageId 和 RootWorkflowId 均可作为查询入口
+创建入口只要求 RootWorkflowId，可选 ResultId
+一次创建请求覆盖该根工作流的全部阶段文件
+客户端不需要逐个作业拼装文件
+单文件下载只允许清单中的文件或生成的清单/校验文件
+成果包 API 不重新生成报告或重新校验文件
+新增 1 项 API 服务和目录访问测试
+```
 
 优化任务建设进度：
 

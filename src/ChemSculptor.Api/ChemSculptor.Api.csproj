@@ -19,6 +19,8 @@
     <ProjectReference Include="..\ChemSculptor.ScientificData.Extraction\ChemSculptor.ScientificData.Extraction.csproj" />
     <ProjectReference Include="..\ChemSculptor.ScientificData\ChemSculptor.ScientificData.csproj" />
     <ProjectReference Include="..\ChemSculptor.ScientificSummary\ChemSculptor.ScientificSummary.csproj" />
+    <ProjectReference Include="..\ChemSculptor.Reporting\ChemSculptor.Reporting.csproj" />
+    <ProjectReference Include="..\ChemSculptor.Reporting.Packaging\ChemSculptor.Reporting.Packaging.csproj" />
   </ItemGroup>
 
 </Project>

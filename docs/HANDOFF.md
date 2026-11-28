@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-全过程计算档案包第 12 步已完成。
+全过程计算档案包第 13 步已完成。
 
 ```text
 已冻结 Calculation Run Archive Package 规范
@@ -404,7 +404,7 @@ NTO 当前只支持 Gaussian TDDFT 源结果
 报告层尚未复制文件或组装成果包
 报告层成果包清单当前只定义数据结构，不执行文件复制和包内清单生成
 Api 和 WinForms 尚未接入新报告层
-全过程档案第 1 至 12 步已完成
+全过程档案第 1 至 13 步已完成
 当前保存仍以最新作业和最终科学点成果包为主
 作业清单已支持完整枚举和筛选
 科学成果、科学点、来源作业和运行目录的缺失关联审计已实现
@@ -416,6 +416,7 @@ Api 和 WinForms 尚未接入新报告层
 全过程确定性 Markdown 渲染、报告结构和证据引用审计已实现
 全过程领域章节提供者和独立领域报告项目已实现
 全过程临时目录组装、原子目录切换、清单、校验和 ZIP 已实现
+全过程成果包 API、PackageId/RootWorkflowId 查询和下载入口已实现
 全过程文件复制、成果包组装和客户端下载尚未实现
 ```
 
@@ -423,7 +424,7 @@ Api 和 WinForms 尚未接入新报告层
 
 ```text
 Release 构建：0 警告，0 错误
-测试：388/388 通过
+测试：389/389 通过
 真实 Gaussian 16：3/3 通过
 真实 Gaussian opt freq：1/1 通过
 真实 Gaussian O2 稳定性修正：1/1 通过
@@ -443,19 +444,19 @@ Release 构建：0 警告，0 错误
 尚未增加 NTO 结果专题科学数据归档
 尚未使用真实 Gaussian 验证冻结非氢原子的优化输入和位移检查
 尚未完成优化成果包下载和客户端科学摘要闭环
-尚未接入成果包 API 和客户端保存
+尚未接入客户端保存
 尚未生成包内 manifest.json 与 checksums.sha256
 尚未实现全过程档案 API 和客户端下载
 ```
 
 ## 下一步精确任务
 
-下一步精确任务：全过程档案第 12 步已完成，等待用户确认是否进入第 13 步。
+下一步精确任务：全过程档案第 13 步已完成，等待用户确认是否进入第 14 步。
 
 ```text
-第 13 步目标：接入成果包 API，让客户端可以请求、查询和下载已经校验的
-正式包及 ZIP，不重新执行报告生成或文件校验。
-当前第 12 步已完成，不在未确认前修改客户端或统计/科学结论。
+第 14 步目标：接入客户端完整保存，让客户端按 RootWorkflowId 请求成果包、
+显示进度并下载 ZIP，不逐个作业拼装文件。
+当前第 13 步已完成，不在未确认前修改科学结论或重新设计归档格式。
 ```
 
 历史阶段建议：
@@ -502,6 +503,23 @@ conversation.txt 是客户端会话记录
 ```text
 docs/PROJECT_STATE.md
 docs/CHANGES.md
+docs/HANDOFF.md
+```
+
+## 本次全过程档案第 13 步关联文件
+
+```text
+src/ChemSculptor.Api/PackageApiModels.cs
+src/ChemSculptor.Api/ReportPackageApiService.cs
+src/ChemSculptor.Api/Endpoints/PackageEndpoints.cs
+src/ChemSculptor.Api/Program.cs
+src/ChemSculptor.Api/ChemSculptor.Api.csproj
+src/ChemSculptor.Reporting.Packaging/ReportPackageAccessor.cs
+tests/ChemSculptor.Core.Tests/ReportPackageApiServiceTests.cs
+docs/Tutorials/Calculation-Run-Archive-Step-13-Package-API-Tutorial.md
+docs/Calculation-Run-Archive-Package-Spec.md
+docs/CHANGES.md
+docs/PROJECT_STATE.md
 docs/HANDOFF.md
 ```
 

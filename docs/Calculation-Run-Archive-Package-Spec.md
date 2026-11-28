@@ -1624,3 +1624,105 @@ ZIP 生成或校验失败
 ```
 
 第 13 步接入成果包 API，让客户端请求、查询和下载已经校验的正式包及 ZIP。
+## 30. 第 13 步实现状态
+
+第 13 步“成果包 API”已经实现：
+
+```text
+POST /packages
+GET /packages/{id}/status
+GET /packages/{id}/manifest
+GET /packages/{id}/files/{path}
+GET /packages/{id}/zip
+```
+
+### 30.1 入口标识
+
+```text
+PackageId
+  精确匹配已组装成果包
+
+RootWorkflowId
+  查询该根工作流最新的成功成果包
+```
+
+优先级：
+
+```text
+先按 PackageId 查找
+未命中再按 RootWorkflowId 查找最新包
+```
+
+创建请求只要求 `RootWorkflowId`，`ResultId` 可选。客户端不再需要使用最后一个
+JobId，也不需要逐个作业拼接文件。
+
+### 30.2 创建流程
+
+```text
+RootWorkflowId
+  → ReportEvidenceSnapshot
+  → ReportDocument
+  → ReportPackageAssembler
+  → 正式目录和 ZIP
+  → PackageId / RootWorkflowId 索引
+```
+
+创建成功后返回：
+
+```text
+PackageId
+RootWorkflowId
+ResultId
+Status
+FileCount
+TotalBytes
+ManifestUrl
+ZipUrl
+```
+
+### 30.3 查询状态
+
+状态响应包含：
+
+```text
+PackageId
+RootWorkflowId
+ResultId
+Status
+FileCount
+TotalBytes
+CreatedAt
+HasZip
+ManifestUrl
+ZipUrl
+```
+
+### 30.4 清单和文件下载
+
+清单端点返回包内 `ReportPackageManifest`。
+
+单文件端点只服务：
+
+```text
+manifest 中登记的文件
+manifest.json
+checksums.sha256
+```
+
+路径必须通过安全校验，目录穿越或清单外文件返回 404。
+
+### 30.5 ZIP
+
+ZIP 端点直接下载正式 `package.zip`，不重新构建 ZIP，也不重新校验打包内容。
+
+### 30.6 边界
+
+```text
+不接入 WinForms 客户端
+不重新生成报告
+不重新校验源文件
+不修改科学结论
+不持久化跨进程 PackageId 索引
+```
+
+第 14 步接入客户端完整保存和下载流程。

@@ -16,6 +16,7 @@ using ChemSculptor.ScientificData.Extraction;
 using ChemSculptor.ScientificData.Storage;
 using ChemSculptor.ScientificSummary;
 using ChemSculptor.ScientificSummary.Abstractions;
+using ChemSculptor.Reporting.Packaging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -62,6 +63,9 @@ public static class Program
         OrcaSkillServiceRegistration.AddOrcaSkills(builder.Services);
         LocalComputeServiceRegistration.AddLocalComputeServices(builder.Services);
         AgentServiceRegistration.AddAgentServices(builder.Services);
+        ServiceCollectionServiceExtensions.AddSingleton<ReportPackageAccessor>(builder.Services);
+        ServiceCollectionServiceExtensions.AddSingleton<ReportPackageStore>(builder.Services);
+        ServiceCollectionServiceExtensions.AddSingleton<ReportPackageApiService>(builder.Services);
 
         CalculationWorkspaceOptions workspaceOptions =
             CalculationWorkspaceOptions.CreateDefault();
@@ -162,6 +166,7 @@ public static class Program
         ClientSummaryEndpoints.MapClientSummaryEndpoints(app);
         ScientificArtifactEndpoints.MapScientificArtifactEndpoints(app);
         ScientificNarrativeEndpoints.MapScientificNarrativeEndpoints(app);
+        PackageEndpoints.MapPackageEndpoints(app);
 
         // 启动 Kestrel 并进入请求监听循环，直到进程关闭。
         app.Run();
@@ -198,6 +203,11 @@ public static class Program
         response.Endpoints.Add("GET /calculations/{jobId}/artifact-manifest");
         response.Endpoints.Add("GET /scientific-results/{resultId}/narrative");
         response.Endpoints.Add("GET /calculations/{jobId}/narrative");
+        response.Endpoints.Add("POST /packages");
+        response.Endpoints.Add("GET /packages/{id}/status");
+        response.Endpoints.Add("GET /packages/{id}/manifest");
+        response.Endpoints.Add("GET /packages/{id}/files/{path}");
+        response.Endpoints.Add("GET /packages/{id}/zip");
 
         return Results.Ok(response);
     }

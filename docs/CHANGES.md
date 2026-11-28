@@ -5,6 +5,134 @@
 
 ---
 
+## v0.85.0（2026-11-28）：成果包 API
+
+### 版本
+
+- 当前版本：`0.85.0`
+- 日期：`2026-11-28`
+- 版本类型：新增功能
+
+### 改动目的
+
+实现全过程计算档案包第 13 步。为已经组装并校验的成果包提供 API：
+
+```text
+创建包
+查询状态
+读取清单
+下载单个文件
+下载完整 ZIP
+```
+
+成果包以 `RootWorkflowId` 或 `PackageId` 为入口，客户端不再需要猜最后一个
+`JobId`，也不需要逐个作业拼装文件。
+
+### 新增端点
+
+```text
+POST /packages
+GET  /packages/{id}/status
+GET  /packages/{id}/manifest
+GET  /packages/{id}/files/{path}
+GET  /packages/{id}/zip
+```
+
+`id` 可以是 `PackageId` 或 `RootWorkflowId`。优先按 PackageId 精确匹配；
+未命中时查询该根工作流最新的成功成果包。
+
+### 创建请求
+
+```text
+RootWorkflowId
+ResultId（可选）
+PackageName（可选）
+OverwriteExisting（可选）
+```
+
+创建流程：
+
+```text
+按 RootWorkflowId 构建证据快照
+组装通用 ReportDocument
+调用成果包组装器
+保存 PackageId 与根工作流索引
+返回状态和下载 URL
+```
+
+### 查询和下载
+
+状态响应包含：
+
+```text
+PackageId
+RootWorkflowId
+ResultId
+Status
+FileCount
+TotalBytes
+CreatedAt
+HasZip
+ManifestUrl
+ZipUrl
+```
+
+清单响应直接返回 `ReportPackageManifest`。
+
+单文件下载只允许：
+
+```text
+清单中登记的文件
+生成的 manifest.json
+生成的 checksums.sha256
+```
+
+目录穿越、绝对路径或清单未登记文件不会返回。
+
+### 新增组件
+
+```text
+ReportPackageApiService
+ReportPackageStore
+PackageCreateRequest
+PackageCreateResponse
+PackageStatusResponse
+ReportPackageAccessor
+```
+
+`ReportPackageAccessor` 负责安全读取清单、单文件和 ZIP。
+`ReportPackageStore` 维护进程内的 PackageId 和 RootWorkflowId 索引。
+
+### 验证
+
+```text
+Release 构建：0 警告，0 错误
+Core 测试：389/389 通过
+新增 1 项 API 服务和目录访问测试：
+  创建后可按 PackageId 或 RootWorkflowId 查询
+  可读取 manifest
+  可下载 report.md
+  可打开 ZIP
+  目录穿越文件不可下载
+```
+
+### 边界
+
+```text
+不接入 WinForms 客户端
+不重新生成报告
+不重新校验文件
+不修改科学结论
+不开始第 14 步
+```
+
+### 教程
+
+```text
+docs/Tutorials/Calculation-Run-Archive-Step-13-Package-API-Tutorial.md
+```
+
+---
 ## v0.84.0（2026-11-28）：成果包组装器和原子切换
 
 ### 版本
