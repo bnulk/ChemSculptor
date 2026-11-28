@@ -39,6 +39,15 @@ public static class AgentServiceRegistration
         ServiceCollectionServiceExtensions.AddSingleton<
             IReportEvidenceSnapshotBuilder,
             ReportEvidenceSnapshotBuilder>(services);
+        foreach (IReportSectionProvider provider
+            in DefaultReportSectionProviders.Create())
+        {
+            ServiceCollectionServiceExtensions.AddSingleton<
+                IReportSectionProvider>(services, provider);
+        }
+        ServiceCollectionServiceExtensions.AddSingleton<
+            IReportSectionComposer,
+            ReportSectionComposer>(services);
         ServiceCollectionServiceExtensions.AddSingleton<
             IScientificWorkflowInventoryService,
             ScientificWorkflowInventoryService>(services);

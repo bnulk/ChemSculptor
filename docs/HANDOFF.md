@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-全过程计算档案包第 8 步已完成。
+全过程计算档案包第 9 步已完成。
 
 ```text
 已冻结 Calculation Run Archive Package 规范
@@ -181,6 +181,28 @@ SnapshotId 由规范摘要前 32 位派生，相同证据得到相同标识
 不组装成果包、不持久化快照、不改 API 或 WinForms
 ```
 
+第 9 步通用报告章节提供者已完成：
+
+```text
+新增 IReportSectionProvider
+新增 IReportSectionComposer
+新增 ReportSectionComposer
+新增 ReportSectionIds 和 DefaultReportSectionProviders
+新增 12 个通用章节提供者：
+  案例概况、输入识别、计算设置、执行时间线、阶段详情、作业状态、
+  验证、异常、恢复、文件索引、复现信息、已知局限
+章节只消费 ReportEvidenceSnapshot，不访问仓储、文件或实时作业状态
+章节标识和顺序固定；默认顺序与 ReportSectionIds.All 一致
+RequestedSectionIds 为空时生成全部章节
+指定章节时按提供者顺序输出，未知章节写入文档元数据
+DocumentId 由快照摘要、提供者版本和章节集合确定性派生
+Document.CreatedAt 使用证据快照时间截面
+新增 10 项测试和第 9 步教程
+测试证明 Reporting 程序集不引用吸收光谱、NTO 或 Gaussian 专用类型
+测试证明同一组提供者可以处理不同 Workflow 形状
+本阶段不渲染 Markdown、不组装成果包、不接入 API 或 WinForms
+```
+
 计算成果包与报告生成层第 0 步已完成。
 
 ```text
@@ -321,7 +343,7 @@ NTO 当前只支持 Gaussian TDDFT 源结果
 报告文档尚未渲染为 Markdown
 报告层成果包清单当前只定义数据结构，不执行文件发现和 SHA-256 计算
 Api 和 WinForms 尚未接入新报告层
-全过程档案第 1 至 8 步已完成
+全过程档案第 1 至 9 步已完成
 当前保存仍以最新作业和最终科学点成果包为主
 作业清单已支持完整枚举和筛选
 科学成果、科学点、来源作业和运行目录的缺失关联审计已实现
@@ -329,6 +351,7 @@ Api 和 WinForms 尚未接入新报告层
 全过程产物发现快照、排除汇总和安全路径检查已实现
 全过程服务端完整文件清单、稳定 SHA-256 和包根目录双向复核已实现
 全过程报告证据快照、来源指纹和确定性快照摘要已实现
+全过程通用报告章节提供者、章节组合器和领域无关性测试已实现
 全过程文件复制、成果包组装和客户端下载尚未实现
 ```
 
@@ -336,7 +359,7 @@ Api 和 WinForms 尚未接入新报告层
 
 ```text
 Release 构建：0 警告，0 错误
-测试：355/355 通过
+测试：365/365 通过
 真实 Gaussian 16：3/3 通过
 真实 Gaussian opt freq：1/1 通过
 真实 Gaussian O2 稳定性修正：1/1 通过
@@ -356,8 +379,6 @@ Release 构建：0 警告，0 错误
 尚未增加 NTO 结果专题科学数据归档
 尚未使用真实 Gaussian 验证冻结非氢原子的优化输入和位移检查
 尚未完成优化成果包下载和客户端科学摘要闭环
-尚未实现报告层成果包文件清单和 SHA-256 校验
-尚未实现通用章节提供者
 尚未实现确定性 Markdown 渲染器
 尚未实现成果包组装器
 尚未接入成果包 API 和客户端保存
@@ -368,13 +389,13 @@ Release 构建：0 警告，0 错误
 
 ## 下一步精确任务
 
-下一步精确任务：全过程档案第 8 步已完成，等待用户确认是否进入第 9 步。
+下一步精确任务：全过程档案第 9 步已完成，等待用户确认是否进入第 10 步。
 
 ```text
-第 9 步目标：实现通用报告章节提供者，把证据快照转换为与具体计算程序
-无关的报告章节，不在本阶段实现 Markdown 渲染、成果包组装或客户端下载。
-证据快照已经冻结，后续章节不得重新读取实时作业状态或重算文件摘要。
-当前第 8 步已完成，不在未确认前继续修改渲染层、文件组装层或客户端。
+第 10 步目标：实现确定性 Markdown 渲染器，只消费 ReportDocument 的章节
+和内容块，不重新读取证据快照、仓储、服务器文件或实时作业状态。
+渲染器不得包含 Workflow、程序或化学领域分支。
+当前第 9 步已完成，不在未确认前修改成果包组装、API 或客户端。
 ```
 
 历史阶段建议：
@@ -421,6 +442,24 @@ conversation.txt 是客户端会话记录
 ```text
 docs/PROJECT_STATE.md
 docs/CHANGES.md
+docs/HANDOFF.md
+```
+
+## 本次全过程档案第 9 步关联文件
+
+```text
+src/ChemSculptor.Reporting/ReportSectionProviderContracts.cs
+src/ChemSculptor.Reporting/ReportSectionComposer.cs
+src/ChemSculptor.Reporting/ReportSectionProviderHelpers.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.Overview.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.Execution.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.Archive.cs
+src/ChemSculptor.Agent/AgentServiceRegistration.cs
+tests/ChemSculptor.Core.Tests/GenericReportSectionProviderTests.cs
+docs/Tutorials/Calculation-Run-Archive-Step-09-Generic-Section-Providers-Tutorial.md
+docs/Calculation-Run-Archive-Package-Spec.md
+docs/CHANGES.md
+docs/PROJECT_STATE.md
 docs/HANDOFF.md
 ```
 

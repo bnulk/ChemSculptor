@@ -5,6 +5,182 @@
 
 ---
 
+## v0.81.0（2026-11-28）：通用报告章节提供者
+
+### 版本
+
+- 当前版本：`0.81.0`
+- 日期：`2026-11-28`
+- 版本类型：新增功能
+
+### 改动目的
+
+实现全过程计算档案包第 9 步。在已冻结的 `ReportEvidenceSnapshot` 之上建立
+通用报告章节提供者，把证据转换为与渲染格式、具体 Workflow 和化学程序无关的
+`ReportDocument`。Markdown 渲染、成果包组装、API 和客户端接入仍属于后续步骤。
+
+### 核心原则
+
+```text
+章节提供者只读取 ReportEvidenceSnapshot
+不访问计算仓储、服务器文件或实时作业状态
+不重新发现文件、不重算摘要、不重建因果关系
+章节内容与 Markdown 等其他渲染格式无关
+章节组合器不包含 Workflow、程序或化学领域分支
+新增 Workflow 只需产生通用证据，不修改组合器或渲染器
+章节标识和顺序稳定
+请求可以选择章节，未知章节不使报告失败
+```
+
+### 新增文件
+
+```text
+src/ChemSculptor.Reporting/ReportSectionProviderContracts.cs
+src/ChemSculptor.Reporting/ReportSectionComposer.cs
+src/ChemSculptor.Reporting/ReportSectionProviderHelpers.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.Overview.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.Execution.cs
+src/ChemSculptor.Reporting/GenericReportSectionProviders.Archive.cs
+tests/ChemSculptor.Core.Tests/GenericReportSectionProviderTests.cs
+docs/Tutorials/Calculation-Run-Archive-Step-09-Generic-Section-Providers-Tutorial.md
+```
+
+### 扩展文件
+
+```text
+src/ChemSculptor.Agent/AgentServiceRegistration.cs
+```
+
+### 扩展点
+
+```csharp
+public interface IReportSectionProvider
+{
+    string Id { get; }
+    string Title { get; }
+    int Order { get; }
+    ReportSection Build(ReportEvidenceSnapshot snapshot);
+}
+```
+
+`DefaultReportSectionProviders.Create()` 返回默认的 12 个提供者。
+`ReportSectionComposer` 通过 `IEnumerable<IReportSectionProvider>` 接收提供者，
+校验重复标识并按 `Order`、`Id` 排序，不包含任何领域分支。
+
+### 通用章节
+
+```text
+case-overview
+  案例概况：报告身份、范围、完整性、科学点和作业计数
+
+input-identification
+  输入识别：科学点几何、电子态和输入文件证据
+
+calculation-settings
+  计算设置：作业规范、方法、基组、环境、参数审计和程序关键词
+
+execution-timeline
+  执行时间线：阶段和作业的创建、开始、完成事件
+
+stage-details
+  阶段详情：顺序、状态、时间、作业数和阶段诊断
+
+job-status
+  作业状态：作业清单、结果、验证、清单状态和作业诊断
+
+validation
+  验证：作业验证、逐项检查、科学点验证和验证问题
+
+anomalies
+  异常：证据问题、账本问题、因果问题、清单问题、阶段/作业诊断和验证问题
+
+recovery
+  恢复：父作业、修正计划、恢复尝试和恢复因果关系
+
+file-index
+  文件索引：完整文件清单、全部状态、排除项和下载许可
+
+reproduction-info
+  复现信息：快照摘要、程序设置、输入摘要、来源指纹和文件摘要
+
+known-limitations
+  已知局限：从证据完整性、缺失清单、未验证文件、失败作业、
+  跳过阶段和验证状态推导限制
+```
+
+### 组装规则
+
+```text
+RequestedSectionIds 为空时按默认顺序生成全部章节
+指定章节时只生成请求的已知章节
+输出顺序仍按提供者 Order 和 Id，不按请求数组顺序
+未知章节标识写入 report.unknown.section.ids
+章节数量写入 report.section.count
+文档添加 report.renderer.independent=true
+文档添加 report.workflow.independent=true
+Document.CreatedAt 使用证据快照时间截面
+DocumentId 由快照、提供者版本和章节集合确定性派生
+```
+
+### 领域独立性
+
+报告层不引用以下专用类型：
+
+```text
+AbsorptionSpectrum
+NtoModels
+Gaussian
+```
+
+所有章节只使用以下通用证据：
+
+```text
+ReportEvidenceSnapshot
+ScientificResult / CalculationPoint
+CalculationJob / CalculationResult / Validation / ParameterAudit
+CalculationWorkflowEvidenceLedger
+CalculationWorkflowCausalityGraph
+CalculationWorkflowArtifactManifest
+```
+
+### 验证
+
+```text
+Release 构建：0 警告，0 错误
+Core 测试：365/365 通过
+新增 10 项测试覆盖：
+  默认提供者按固定顺序生成全部 12 个章节
+  科学成果缺失时仍生成计算历史章节并列出局限
+  输入、设置和时间线只消费通用证据
+  阶段、作业和恢复章节反映失败与恢复关系
+  验证和异常章节聚合全部通用问题
+  文件索引保留 Missing、HashMismatch 和 ExcludedByPolicy
+  复现章节包含快照、输入和来源指纹摘要
+  请求章节过滤稳定，未知章节只记录不失败
+  同一组提供者处理不同 Workflow 形状
+  Reporting 程序集不引用吸收光谱、NTO 或 Gaussian 专用类型
+```
+
+### 边界
+
+```text
+不渲染 Markdown
+不组装成果包
+不复制文件
+不生成包内 manifest.json 或 checksums.sha256
+不接入 API 或 WinForms
+不持久化 ReportDocument
+不修改科学点集合语义
+不开始第 10 步
+```
+
+### 教程
+
+```text
+docs/Tutorials/Calculation-Run-Archive-Step-09-Generic-Section-Providers-Tutorial.md
+```
+
+---
 ## v0.80.0（2026-11-27）：全过程报告证据快照
 
 ### 版本

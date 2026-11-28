@@ -1257,3 +1257,77 @@ CreatedAt 使用证据中已保存的时间截面
 
 第 9 步以本快照为输入实现通用报告章节提供者。Markdown 渲染、成果包组装、
 包内清单、校验文件和客户端下载仍属于后续步骤。
+## 26. 第 9 步实现状态
+
+第 9 步“通用报告章节提供者”已经实现：
+
+```text
+新增 IReportSectionProvider
+新增 IReportSectionComposer
+新增 ReportSectionComposer
+新增 ReportSectionIds 和 DefaultReportSectionProviders
+新增 12 个通用章节提供者
+章节只消费 ReportEvidenceSnapshot
+章节提供者的组合不包含 Workflow、程序或化学领域分支
+```
+
+### 26.1 章节
+
+```text
+case-overview              案例概况
+input-identification       输入识别
+calculation-settings       计算设置
+execution-timeline         执行时间线
+stage-details              阶段详情
+job-status                 作业状态
+validation                 验证
+anomalies                  异常
+recovery                   恢复
+file-index                 文件索引
+reproduction-info          复现信息
+known-limitations          已知局限
+```
+
+每个章节输出 `ReportSection`，内容只使用 `ReportContentBlock`、
+`ReportDataRow` 和 `ReportContentFileReference`，不包含 Markdown 或其他
+渲染格式文本。
+
+### 26.2 组装
+
+```text
+RequestedSectionIds 为空时生成全部章节
+指定章节时只生成已知请求章节
+输出顺序按提供者 Order 和 Id 固定排序
+未知章节标识写入文档元数据，不使报告失败
+章节提供者标识写入 ReportSection.ProviderId
+章节提供者版本写入章节元数据
+DocumentId 由快照和章节集合确定性派生
+Document.CreatedAt 使用证据快照时间截面
+```
+
+### 26.3 领域独立性
+
+报告程序集不得引用：
+
+```text
+AbsorptionSpectrum 专用类型
+NTO 专用类型
+Gaussian 专用类型
+```
+
+章节只使用科学成果、通用计算作业、账本、因果关系和文件清单模型。
+新增 Workflow 时，只要它产生同样的通用证据，就不需要修改章节组合器或
+后续渲染器。
+
+### 26.4 本步边界
+
+```text
+不渲染 Markdown
+不组装档案目录或压缩包
+不复制文件
+不生成包内 manifest.json 或 checksums.sha256
+不接入 API、WinForms 或客户端下载
+不持久化 ReportDocument
+```
+
+第 10 步以本步生成的 `ReportDocument` 为输入实现确定性 Markdown 渲染器。
