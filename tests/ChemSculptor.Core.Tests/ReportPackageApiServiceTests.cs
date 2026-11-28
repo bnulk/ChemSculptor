@@ -48,6 +48,8 @@ public class ReportPackageApiServiceTests
         Assert.Equal(ResultId, response.ResultId);
         Assert.Equal("Complete", response.Status);
         Assert.True(response.FileCount >= 2);
+        Assert.Equal(1, response.StageCount);
+        Assert.Equal(1, response.JobCount);
 
         PackageStatusResponse? byPackage =
             service.GetStatus(response.PackageId);
@@ -121,6 +123,18 @@ public class ReportPackageApiServiceTests
                     0,
                     TimeSpan.Zero)
             };
+            snapshot.Stages.Add(new CalculationWorkflowStageEvidence
+            {
+                StageId = "optimization",
+                StageType = "optimization",
+                Order = 1,
+                Status = CalculationWorkflowStageStatus.Completed
+            });
+            snapshot.Jobs.Add(new ReportJobEvidence
+            {
+                JobId = "job-a",
+                StageId = "optimization"
+            });
             return Task.FromResult(snapshot);
         }
     }

@@ -34,6 +34,12 @@ public sealed class CalculationJobItem
     /// <summary>提交任务的客户端会话标识。</summary>
     public string ClientId { get; set; } = string.Empty;
 
+    /// <summary>根工作流标识；用于完整成果包保存。</summary>
+    public string RootWorkflowId { get; set; } = string.Empty;
+
+    /// <summary>服务端返回的科学成果标识。</summary>
+    public string ScientificResultId { get; set; } = string.Empty;
+
     /// <summary>当前状态。</summary>
     public string State { get; set; } = "Running";
 

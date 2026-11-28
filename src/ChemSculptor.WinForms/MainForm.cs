@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -25,6 +26,9 @@ public sealed class MainForm : Form
     private readonly TextBox _serverUrlBox;
     private readonly Button _selectFileButton;
     private readonly Button _saveResultButton;
+    private readonly ComboBox _saveFormatBox;
+    private readonly ProgressBar _saveProgressBar;
+    private readonly Label _saveProgressLabel;
     private readonly Label _fileLabel;
     private readonly Button _newSessionButton;
     private readonly ListBox _sessionList;
@@ -38,6 +42,8 @@ public sealed class MainForm : Form
     private string? _selectedFilePath;
     private string? _latestResultText;
     private string _latestArtifactJobId = string.Empty;
+    private string _latestRootWorkflowId = string.Empty;
+    private string _latestScientificResultId = string.Empty;
     private string _activeCalculationId = string.Empty;
     private bool _polling;
     private int _sessionCounter;
@@ -63,9 +69,29 @@ public sealed class MainForm : Form
         _selectFileButton.AutoSize = true;
 
         _saveResultButton = new Button();
-        _saveResultButton.Text = "保存";
+        _saveResultButton.Text = "保存完整包";
         _saveResultButton.AutoSize = true;
         _saveResultButton.Enabled = false;
+
+        _saveFormatBox = new ComboBox();
+        _saveFormatBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        _saveFormatBox.Width = 110;
+        _saveFormatBox.Items.Add("ZIP 压缩包");
+        _saveFormatBox.Items.Add("解压目录");
+        _saveFormatBox.SelectedIndex = 0;
+
+        _saveProgressBar = new ProgressBar();
+        _saveProgressBar.Width = 160;
+        _saveProgressBar.Height = 18;
+        _saveProgressBar.Style = ProgressBarStyle.Continuous;
+        _saveProgressBar.Minimum = 0;
+        _saveProgressBar.Maximum = 100;
+        _saveProgressBar.Visible = false;
+
+        _saveProgressLabel = new Label();
+        _saveProgressLabel.AutoSize = true;
+        _saveProgressLabel.Padding = new Padding(0, 5, 0, 0);
+        _saveProgressLabel.Visible = false;
 
         _fileLabel = new Label();
         _fileLabel.Text = "未选择文件";
@@ -167,6 +193,9 @@ public sealed class MainForm : Form
         toolbar.Controls.Add(_selectFileButton);
         toolbar.Controls.Add(_fileLabel);
         toolbar.Controls.Add(_saveResultButton);
+        toolbar.Controls.Add(_saveFormatBox);
+        toolbar.Controls.Add(_saveProgressBar);
+        toolbar.Controls.Add(_saveProgressLabel);
 
         TableLayoutPanel composer = new TableLayoutPanel();
         composer.Dock = DockStyle.Bottom;
@@ -234,7 +263,7 @@ public sealed class MainForm : Form
     /// <summary>保存最近结果事件。</summary>
     private async void OnSaveResultClick(object? sender, EventArgs e)
     {
-        await SaveArtifactsAsync();
+        await SaveWorkflowPackageAsync();
     }
 
     /// <summary>发送自然语言文本事件。</summary>
@@ -856,6 +885,10 @@ public sealed class MainForm : Form
             calculation.JobId = result.JobId;
             calculation.State = result.Status;
             calculation.ClientId = request.SessionId;
+            calculation.RootWorkflowId = result.RootWorkflowId;
+            calculation.ScientificResultId = result.ScientificResultId;
+            _latestRootWorkflowId = result.RootWorkflowId;
+            _latestScientificResultId = result.ScientificResultId;
             _calculations[calculation.JobId] = calculation;
             _activeCalculationId = calculation.JobId;
             _cancelJobButton.Enabled = true;
@@ -957,6 +990,18 @@ public sealed class MainForm : Form
             StringComparison.OrdinalIgnoreCase))
         {
             _latestArtifactJobId = calculation.JobId;
+            if (!string.IsNullOrWhiteSpace(calculation.RootWorkflowId))
+            {
+                _latestRootWorkflowId = calculation.RootWorkflowId;
+            }
+
+            if (!string.IsNullOrWhiteSpace(
+                calculation.ScientificResultId))
+            {
+                _latestScientificResultId =
+                    calculation.ScientificResultId;
+            }
+
             _saveResultButton.Enabled = true;
         }
 
@@ -1218,6 +1263,299 @@ public sealed class MainForm : Form
         }
 
         return builder.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// 按根工作流请求完整成果包，并保存为 ZIP 或解压目录。
+    /// </summary>
+    private async Task SaveWorkflowPackageAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_latestRootWorkflowId))
+        {
+            MessageBox.Show(
+                this,
+                "服务器尚未返回根工作流标识，当前不能保存完整成果包。",
+                "ChemSculptor");
+            return;
+        }
+
+        bool zipMode = _saveFormatBox.SelectedIndex == 0;
+        string? zipPath = null;
+        string? targetDirectory = null;
+
+        if (zipMode)
+        {
+            SaveFileDialog saveDialog = new SaveFileDialog();
+            saveDialog.Title = "保存完整成果包 ZIP";
+            saveDialog.Filter = "ZIP 压缩包 (*.zip)|*.zip";
+            saveDialog.FileName = "calculation-run-"
+                + GetSafePathSegment(_latestRootWorkflowId, "workflow")
+                + ".zip";
+            if (saveDialog.ShowDialog(this) != DialogResult.OK)
+            {
+                saveDialog.Dispose();
+                return;
+            }
+
+            zipPath = saveDialog.FileName;
+            saveDialog.Dispose();
+        }
+        else
+        {
+            FolderBrowserDialog folderDialog = new FolderBrowserDialog();
+            folderDialog.Description = "选择解压保存完整成果包的父目录";
+            folderDialog.UseDescriptionForTitle = true;
+            if (folderDialog.ShowDialog(this) != DialogResult.OK)
+            {
+                folderDialog.Dispose();
+                return;
+            }
+
+            targetDirectory = Path.Combine(
+                folderDialog.SelectedPath,
+                "calculation-run-"
+                    + GetSafePathSegment(
+                        _latestRootWorkflowId,
+                        "workflow"));
+            folderDialog.Dispose();
+
+            if (Directory.Exists(targetDirectory))
+            {
+                DialogResult overwrite = MessageBox.Show(
+                    this,
+                    "目录已存在，是否删除并重新解压？" +
+                    Environment.NewLine +
+                    targetDirectory,
+                    "ChemSculptor",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning);
+                if (overwrite != DialogResult.Yes)
+                {
+                    return;
+                }
+
+                Directory.Delete(targetDirectory, recursive: true);
+            }
+        }
+
+        _saveResultButton.Enabled = false;
+        ShowSaveProgress(true);
+        UpdateSaveProgress("正在提交根工作流成果包请求...", 5);
+        string? temporaryZip = null;
+
+        try
+        {
+            WorkflowPackageCreateRequestDto packageRequest =
+                new WorkflowPackageCreateRequestDto();
+            packageRequest.RootWorkflowId = _latestRootWorkflowId;
+            packageRequest.ResultId = _latestScientificResultId;
+            packageRequest.PackageName = string.Empty;
+            packageRequest.OverwriteExisting = true;
+
+            HttpResponseMessage createResponse =
+                await _http.PostAsJsonAsync(
+                    Endpoint("/packages"),
+                    packageRequest);
+            string createText =
+                await createResponse.Content.ReadAsStringAsync();
+
+            if (!createResponse.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException(
+                    "创建成果包失败：" + createText);
+            }
+
+            WorkflowPackageCreateResponseDto? package =
+                JsonSerializer.Deserialize<
+                    WorkflowPackageCreateResponseDto>(
+                    createText,
+                    new JsonSerializerOptions(
+                        JsonSerializerDefaults.Web));
+
+            if (package == null
+                || !package.Succeeded
+                || string.IsNullOrWhiteSpace(package.PackageId))
+            {
+                string detail = package == null
+                    ? "服务器没有返回成果包。"
+                    : package.Error + Environment.NewLine
+                        + string.Join(
+                            Environment.NewLine,
+                            package.Issues);
+                throw new InvalidOperationException(detail);
+            }
+
+            UpdateSaveProgress(
+                "阶段 " + package.StageCount.ToString() +
+                "，作业 " + package.JobCount.ToString() +
+                "，文件 " + package.FileCount.ToString() +
+                "，已校验 " + package.VerifiedFileCount.ToString() +
+                "/" + package.FileCount.ToString(),
+                35);
+
+            HttpResponseMessage zipResponse = await _http.GetAsync(
+                Endpoint(package.ZipUrl),
+                HttpCompletionOption.ResponseHeadersRead);
+            if (!zipResponse.IsSuccessStatusCode)
+            {
+                string errorText =
+                    await zipResponse.Content.ReadAsStringAsync();
+                throw new InvalidOperationException(
+                    "下载成果包 ZIP 失败：" + errorText);
+            }
+
+            if (zipMode)
+            {
+                await DownloadZipToFileAsync(
+                    zipResponse,
+                    zipPath!,
+                    package.TotalBytes);
+            }
+            else
+            {
+                temporaryZip = Path.Combine(
+                    Path.GetTempPath(),
+                    "chemsculptor-package-"
+                        + Guid.NewGuid().ToString("N")
+                        + ".zip");
+                await DownloadZipToFileAsync(
+                    zipResponse,
+                    temporaryZip,
+                    package.TotalBytes);
+                UpdateSaveProgress("正在解压完整成果包...", 92);
+                Directory.CreateDirectory(targetDirectory!);
+                ZipFile.ExtractToDirectory(
+                    temporaryZip,
+                    targetDirectory!,
+                    overwriteFiles: true);
+            }
+
+            UpdateSaveProgress("完整成果包保存完成。", 100);
+            string finalPath = zipMode
+                ? zipPath!
+                : targetDirectory!;
+            AppendMessage(
+                "system",
+                "完整成果包保存完成：" + finalPath +
+                "；阶段 " + package.StageCount.ToString() +
+                "，作业 " + package.JobCount.ToString() +
+                "，文件 " + package.FileCount.ToString() +
+                "，已校验 " + package.VerifiedFileCount.ToString() + "。");
+            MessageBox.Show(
+                this,
+                "完整成果包已保存到：" +
+                Environment.NewLine +
+                finalPath +
+                Environment.NewLine +
+                Environment.NewLine +
+                "阶段：" + package.StageCount.ToString() +
+                "，作业：" + package.JobCount.ToString() +
+                "，文件：" + package.FileCount.ToString() +
+                "，校验：" + package.VerifiedFileCount.ToString() +
+                "/" + package.FileCount.ToString(),
+                "ChemSculptor");
+        }
+        catch (Exception ex)
+        {
+            AppendMessage(
+                "error",
+                "保存完整成果包失败：" + ex.Message);
+            MessageBox.Show(
+                this,
+                "保存完整成果包失败：" +
+                Environment.NewLine +
+                ex.Message,
+                "ChemSculptor",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
+        finally
+        {
+            if (!string.IsNullOrWhiteSpace(temporaryZip))
+            {
+                try
+                {
+                    File.Delete(temporaryZip);
+                }
+                catch
+                {
+                    // 临时文件清理失败不影响已完成的保存。
+                }
+            }
+
+            _saveResultButton.Enabled =
+                !string.IsNullOrWhiteSpace(_latestRootWorkflowId);
+            UpdateSaveProgress(string.Empty, 0);
+            ShowSaveProgress(false);
+        }
+    }
+
+    private async Task DownloadZipToFileAsync(
+        HttpResponseMessage response,
+        string targetPath,
+        long fallbackTotalBytes)
+    {
+        string? directory = Path.GetDirectoryName(targetPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        long contentLength =
+            response.Content.Headers.ContentLength
+            ?? fallbackTotalBytes;
+        long copied = 0;
+
+        await using Stream input =
+            await response.Content.ReadAsStreamAsync();
+        await using FileStream output = new FileStream(
+            targetPath,
+            FileMode.Create,
+            FileAccess.Write,
+            FileShare.None,
+            bufferSize: 81920,
+            useAsync: true);
+
+        byte[] buffer = new byte[81920];
+        while (true)
+        {
+            int read = await input.ReadAsync(buffer);
+            if (read <= 0)
+            {
+                break;
+            }
+
+            await output.WriteAsync(buffer.AsMemory(0, read));
+            copied += read;
+            if (contentLength > 0)
+            {
+                int percent = 35 + (int)Math.Min(
+                    55,
+                    copied * 55 / contentLength);
+                UpdateSaveProgress(
+                    "正在下载完整成果包 ZIP... " +
+                    (copied / 1024).ToString() +
+                    " / " +
+                    (contentLength / 1024).ToString() +
+                    " KB",
+                    percent);
+            }
+        }
+    }
+
+    private void ShowSaveProgress(bool visible)
+    {
+        _saveProgressBar.Visible = visible;
+        _saveProgressLabel.Visible = visible;
+    }
+
+    private void UpdateSaveProgress(string text, int percent)
+    {
+        _saveProgressLabel.Text = text;
+        _saveProgressBar.Value = Math.Max(
+            _saveProgressBar.Minimum,
+            Math.Min(_saveProgressBar.Maximum, percent));
+        Application.DoEvents();
     }
 
     /// <summary>按服务器清单保存整个科学点文件成果包。</summary>

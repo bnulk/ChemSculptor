@@ -419,6 +419,9 @@ public sealed class AgentMessageResponse
     /// <summary>服务器选择的工作流标识。</summary>
     public string WorkflowId { get; set; } = string.Empty;
 
+    /// <summary>根工作流标识；用于完整成果包保存。</summary>
+    public string RootWorkflowId { get; set; } = string.Empty;
+
     /// <summary>吸收光谱任务的前置处理模式。</summary>
     public string AbsorptionSpectrumMode { get; set; } =
         string.Empty;

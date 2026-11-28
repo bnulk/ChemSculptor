@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-全过程计算档案包第 13 步已完成。
+全过程计算档案包第 14 步已完成。
 
 ```text
 已冻结 Calculation Run Archive Package 规范
@@ -264,6 +264,23 @@ Markdown 渲染器自动把领域章节放入“其他章节”
 本阶段不接入 API、WinForms 或客户端下载
 ```
 
+第 14 步客户端完整保存已完成：
+
+```text
+Agent 响应新增 RootWorkflowId
+客户端任务项保存 RootWorkflowId 和 ScientificResultId
+“保存”按钮改为“保存完整包”
+保存格式支持 ZIP 压缩包和解压目录
+保存时 POST /packages，以 RootWorkflowId 请求完整成果包
+显示阶段数、作业数、文件数、已校验文件数和下载进度
+目录模式下载 ZIP 后解压到 calculation-run-<root>/
+ZIP 模式直接保存 calculation-run-<root>.zip
+重复保存同一根工作流允许覆盖正式包
+Api 创建响应新增 StageCount、JobCount、VerifiedFileCount
+新增 RootWorkflowId 解析和客户端完整包保存逻辑
+本阶段不改变服务器归档格式或科学结论
+```
+
 计算成果包与报告生成层第 0 步已完成。
 
 ```text
@@ -404,7 +421,7 @@ NTO 当前只支持 Gaussian TDDFT 源结果
 报告层尚未复制文件或组装成果包
 报告层成果包清单当前只定义数据结构，不执行文件复制和包内清单生成
 Api 和 WinForms 尚未接入新报告层
-全过程档案第 1 至 13 步已完成
+全过程档案第 1 至 14 步已完成
 当前保存仍以最新作业和最终科学点成果包为主
 作业清单已支持完整枚举和筛选
 科学成果、科学点、来源作业和运行目录的缺失关联审计已实现
@@ -417,6 +434,7 @@ Api 和 WinForms 尚未接入新报告层
 全过程领域章节提供者和独立领域报告项目已实现
 全过程临时目录组装、原子目录切换、清单、校验和 ZIP 已实现
 全过程成果包 API、PackageId/RootWorkflowId 查询和下载入口已实现
+WinForms 完整包保存、ZIP/目录输出和进度显示已实现
 全过程文件复制、成果包组装和客户端下载尚未实现
 ```
 
@@ -444,19 +462,18 @@ Release 构建：0 警告，0 错误
 尚未增加 NTO 结果专题科学数据归档
 尚未使用真实 Gaussian 验证冻结非氢原子的优化输入和位移检查
 尚未完成优化成果包下载和客户端科学摘要闭环
-尚未接入客户端保存
 尚未生成包内 manifest.json 与 checksums.sha256
 尚未实现全过程档案 API 和客户端下载
 ```
 
 ## 下一步精确任务
 
-下一步精确任务：全过程档案第 13 步已完成，等待用户确认是否进入第 14 步。
+下一步精确任务：全过程档案第 14 步已完成，等待用户确认是否进入第 15 步。
 
 ```text
-第 14 步目标：接入客户端完整保存，让客户端按 RootWorkflowId 请求成果包、
-显示进度并下载 ZIP，不逐个作业拼装文件。
-当前第 13 步已完成，不在未确认前修改科学结论或重新设计归档格式。
+第 15 步目标：建立完整测试矩阵，覆盖单点、优化、opt freq、吸收光谱和
+NTO 的成果包创建、查询、清单、文件下载、ZIP 下载和客户端保存。
+当前第 14 步已完成，不在未确认前修改归档格式或科学结论。
 ```
 
 历史阶段建议：
@@ -503,6 +520,24 @@ conversation.txt 是客户端会话记录
 ```text
 docs/PROJECT_STATE.md
 docs/CHANGES.md
+docs/HANDOFF.md
+```
+
+## 本次全过程档案第 14 步关联文件
+
+```text
+src/ChemSculptor.Api/Endpoints/AgentEndpoints.cs
+src/ChemSculptor.Api/Contracts.cs
+src/ChemSculptor.Api/PackageApiModels.cs
+src/ChemSculptor.Api/ReportPackageApiService.cs
+src/ChemSculptor.WinForms/MainForm.cs
+src/ChemSculptor.WinForms/Models/Responses/ResponseModels.cs
+src/ChemSculptor.WinForms/Models/Ui/UiModels.cs
+tests/ChemSculptor.Core.Tests/ReportPackageApiServiceTests.cs
+docs/Tutorials/Calculation-Run-Archive-Step-14-Client-Save-Tutorial.md
+docs/Calculation-Run-Archive-Package-Spec.md
+docs/CHANGES.md
+docs/PROJECT_STATE.md
 docs/HANDOFF.md
 ```
 

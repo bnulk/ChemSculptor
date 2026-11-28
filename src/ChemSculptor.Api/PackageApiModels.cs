@@ -34,6 +34,12 @@ public sealed class PackageCreateResponse
 
     public int FileCount { get; set; }
 
+    public int VerifiedFileCount { get; set; }
+
+    public int StageCount { get; set; }
+
+    public int JobCount { get; set; }
+
     public long TotalBytes { get; set; }
 
     public string ManifestUrl { get; set; } = string.Empty;
@@ -57,6 +63,12 @@ public sealed class PackageStatusResponse
     public string Status { get; set; } = string.Empty;
 
     public int FileCount { get; set; }
+
+    public int VerifiedFileCount { get; set; }
+
+    public int StageCount { get; set; }
+
+    public int JobCount { get; set; }
 
     public long TotalBytes { get; set; }
 
@@ -92,6 +104,12 @@ public sealed class ReportPackageRecord
     public DateTimeOffset CreatedAt { get; set; }
 
     public int FileCount { get; set; }
+
+    public int VerifiedFileCount { get; set; }
+
+    public int StageCount { get; set; }
+
+    public int JobCount { get; set; }
 
     public long TotalBytes { get; set; }
 }

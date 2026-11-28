@@ -116,6 +116,9 @@ public sealed class ReportPackageApiService
             ReportPath = assembly.ReportPath,
             CreatedAt = assembly.Manifest?.CreatedAt ?? document.CreatedAt,
             FileCount = assembly.Manifest?.Files.Count ?? 0,
+            VerifiedFileCount = assembly.Manifest?.Files.Count ?? 0,
+            StageCount = snapshot.Stages.Count,
+            JobCount = snapshot.Jobs.Count,
             TotalBytes = assembly.Manifest?.TotalBytes ?? 0
         };
         _store.Save(record);
@@ -126,6 +129,9 @@ public sealed class ReportPackageApiService
         response.ResultId = record.ResultId;
         response.Status = record.Status.ToString();
         response.FileCount = record.FileCount;
+        response.VerifiedFileCount = record.VerifiedFileCount;
+        response.StageCount = record.StageCount;
+        response.JobCount = record.JobCount;
         response.TotalBytes = record.TotalBytes;
         response.ManifestUrl = BuildManifestUrl(record.PackageId);
         response.ZipUrl = BuildZipUrl(record.PackageId);
@@ -147,6 +153,9 @@ public sealed class ReportPackageApiService
             ResultId = record.ResultId,
             Status = record.Status.ToString(),
             FileCount = record.FileCount,
+            VerifiedFileCount = record.VerifiedFileCount,
+            StageCount = record.StageCount,
+            JobCount = record.JobCount,
             TotalBytes = record.TotalBytes,
             CreatedAt = record.CreatedAt,
             HasZip = File.Exists(record.ZipPath),

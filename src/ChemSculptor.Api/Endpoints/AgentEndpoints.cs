@@ -27,6 +27,7 @@ public static class AgentEndpoints
     private static async Task<IResult> SubmitMessageAsync(
         AgentMessageRequest request,
         IAgentService agentService,
+        ICalculationRepository calculationRepository,
         CancellationToken cancellationToken)
     {
         AgentRequest agentRequest = new AgentRequest();
@@ -53,6 +54,11 @@ public static class AgentEndpoints
         AgentMessageResponse response = new AgentMessageResponse();
         response.TaskType = GetTaskTypeText(result);
         response.WorkflowId = result.WorkflowId;
+        response.RootWorkflowId =
+            await ResolveRootWorkflowIdAsync(
+                result,
+                calculationRepository,
+                cancellationToken);
         response.AbsorptionSpectrumMode =
             result.TaskType == CalculationTaskType.TdDft
                 ? result.AbsorptionSpectrumMode.ToString()
@@ -115,6 +121,43 @@ public static class AgentEndpoints
         response.IsMinimum = result.IsMinimum;
 
         return Results.Ok(response);
+    }
+
+    private static async Task<string> ResolveRootWorkflowIdAsync(
+        AgentResult result,
+        ICalculationRepository repository,
+        CancellationToken cancellationToken)
+    {
+        List<string> candidates = new List<string>
+        {
+            result.FinalJobId,
+            result.JobId,
+            result.OptimizationJobId,
+            result.TddftJobId
+        };
+        candidates.AddRange(result.NtoJobIds);
+
+        foreach (string candidate in candidates
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.Ordinal))
+        {
+            CalculationJob? job = await repository.GetJobAsync(
+                candidate,
+                cancellationToken);
+            if (job == null)
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(job.RootWorkflowId))
+            {
+                return job.RootWorkflowId;
+            }
+
+            return job.JobId;
+        }
+
+        return string.Empty;
     }
 
     private static List<AgentQuestionResponse> ConvertQuestions(

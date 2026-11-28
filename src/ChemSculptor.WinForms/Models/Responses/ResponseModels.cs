@@ -9,6 +9,9 @@ public sealed class AgentMessageResultDto
     /// <summary>服务器选择的工作流标识。</summary>
     public string WorkflowId { get; set; } = string.Empty;
 
+    /// <summary>根工作流标识；用于完整成果包保存。</summary>
+    public string RootWorkflowId { get; set; } = string.Empty;
+
     /// <summary>吸收光谱任务的前置处理模式。</summary>
     public string AbsorptionSpectrumMode { get; set; } =
         string.Empty;
@@ -406,4 +409,48 @@ public sealed class ScientificObservableDto
         new List<string>();
 
     public string Summary { get; set; } = string.Empty;
+}
+
+/// <summary>客户端提交根工作流成果包创建请求。</summary>
+public sealed class WorkflowPackageCreateRequestDto
+{
+    public string RootWorkflowId { get; set; } = string.Empty;
+
+    public string ResultId { get; set; } = string.Empty;
+
+    public string PackageName { get; set; } = string.Empty;
+
+    public bool OverwriteExisting { get; set; }
+}
+
+/// <summary>成果包 API 创建响应。</summary>
+public sealed class WorkflowPackageCreateResponseDto
+{
+    public bool Succeeded { get; set; }
+
+    public string PackageId { get; set; } = string.Empty;
+
+    public string RootWorkflowId { get; set; } = string.Empty;
+
+    public string ResultId { get; set; } = string.Empty;
+
+    public string Status { get; set; } = string.Empty;
+
+    public int FileCount { get; set; }
+
+    public int VerifiedFileCount { get; set; }
+
+    public int StageCount { get; set; }
+
+    public int JobCount { get; set; }
+
+    public long TotalBytes { get; set; }
+
+    public string ManifestUrl { get; set; } = string.Empty;
+
+    public string ZipUrl { get; set; } = string.Empty;
+
+    public string Error { get; set; } = string.Empty;
+
+    public List<string> Issues { get; set; } = new List<string>();
 }
