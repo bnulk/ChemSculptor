@@ -171,6 +171,20 @@ public sealed class NtoTransitionCalculationSkill
         await ntoProgram.WriteNtoInputAsync(
             writeRequest,
             cancellationToken);
+        string sourceCoordinatePath = Path.Combine(
+            request.SourceJob.WorkspaceDirectory,
+            "input",
+            CalculationWorkspacePaths.JobCoordinatesFileName);
+        if (File.Exists(sourceCoordinatePath))
+        {
+            File.Copy(
+                sourceCoordinatePath,
+                Path.Combine(
+                    Path.GetDirectoryName(inputPath) ?? string.Empty,
+                    CalculationWorkspacePaths.JobCoordinatesFileName),
+                true);
+        }
+
         File.Copy(inputPath, runInputPath, true);
         File.Copy(
             request.SourceCheckpointPath,
@@ -202,6 +216,11 @@ public sealed class NtoTransitionCalculationSkill
         job.SourceInputFilePath = inputPath;
         job.InputFilePath = runInputPath;
         job.OutputFilePath = outputPath;
+        await SaveParameterAuditAsync(
+            job,
+            ntoSpec,
+            adapter,
+            cancellationToken);
         await _repository.SaveJobAsync(
             job,
             cancellationToken);
@@ -270,6 +289,17 @@ public sealed class NtoTransitionCalculationSkill
             adapter,
             job,
             parsed);
+        await SaveTransitionEvidenceAsync(
+            job,
+            ntoSpec,
+            parsed,
+            cancellationToken);
+        job.State = parsed.Succeeded
+            ? CalculationJobState.Validated
+            : CalculationJobState.Failed;
+        await _repository.SaveJobAsync(
+            job,
+            cancellationToken);
         return parsed;
     }
 
@@ -278,6 +308,91 @@ public sealed class NtoTransitionCalculationSkill
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult(true);
+    }
+
+    private async Task SaveTransitionEvidenceAsync(
+        CalculationJob job,
+        CalculationSpec spec,
+        NtoTransitionResult transition,
+        CancellationToken cancellationToken)
+    {
+        CalculationResult result = new CalculationResult();
+        result.JobId = job.JobId;
+        result.Program = spec.Program;
+        result.Method = spec.Method;
+        result.Basis = spec.Basis;
+        result.Charge = spec.Charge;
+        result.Multiplicity = spec.Multiplicity;
+        result.NormalTermination = transition.NormalTermination;
+        result.OutputFilePath = transition.OutputFilePath;
+        result.Artifacts = new List<CalculationArtifactDescriptor>(
+            transition.Artifacts);
+        await _repository.SaveResultAsync(
+            result,
+            cancellationToken);
+
+        CalculationValidationReport validation =
+            new CalculationValidationReport();
+        validation.Passed = transition.Succeeded;
+        validation.Status = transition.Succeeded
+            ? CalculationValidationStatus.Passed
+            : CalculationValidationStatus.Failed;
+        validation.Summary = transition.Succeeded
+            ? "NTO 作业正常终止并识别到 NTO 输出。"
+            : transition.Error;
+        validation.ValidatorName = "NtoTransitionCalculationSkill";
+        validation.ValidatedAt = DateTimeOffset.UtcNow;
+        validation.Checks.Add(new CalculationValidationCheck
+        {
+            Code = "nto.normal-termination",
+            Description = "Gaussian 正常终止",
+            Passed = transition.NormalTermination,
+            Requirement = CalculationValidationRequirement.Required,
+            Scope = CalculationValidationScope.Other,
+            ExpectedValue = "true",
+            ActualValue = transition.NormalTermination.ToString(),
+            Message = transition.NormalTermination
+                ? string.Empty
+                : "输出没有显示正常终止。"
+        });
+        validation.Checks.Add(new CalculationValidationCheck
+        {
+            Code = "nto.output-marker",
+            Description = "输出包含 NTO 标记",
+            Passed = transition.NtoFound,
+            Requirement = CalculationValidationRequirement.Required,
+            Scope = CalculationValidationScope.Other,
+            ExpectedValue = "true",
+            ActualValue = transition.NtoFound.ToString(),
+            Message = transition.NtoFound
+                ? string.Empty
+                : "没有识别到 NTO 输出。"
+        });
+        await _repository.SaveValidationAsync(
+            validation,
+            job.JobId,
+            cancellationToken);
+    }
+
+    private async Task SaveParameterAuditAsync(
+        CalculationJob job,
+        CalculationSpec spec,
+        IQuantumProgramAdapter adapter,
+        CancellationToken cancellationToken)
+    {
+        CalculationParameterAudit audit =
+            new CalculationParameterAudit();
+        audit.JobId = job.JobId;
+        audit.Engine = spec.Program;
+        audit.TaskType = spec.TaskType;
+        audit.ProgramKeywords = spec.TaskType
+                == CalculationTaskType.Nto
+            ? new List<ProgramParameterTranslation>()
+            : new List<ProgramParameterTranslation>(
+                adapter.GetParameterTranslations(spec));
+        await _repository.SaveParameterAuditAsync(
+            audit,
+            cancellationToken);
     }
 
     private static CalculationSpec CloneForNto(

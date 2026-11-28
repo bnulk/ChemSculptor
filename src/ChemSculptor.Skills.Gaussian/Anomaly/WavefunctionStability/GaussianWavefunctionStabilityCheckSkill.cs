@@ -256,6 +256,19 @@ public sealed class GaussianWavefunctionStabilityCheckSkill
             sourceCheckpointPath,
             runCheckpointPath,
             true);
+        string sourceCoordinatePath = Path.Combine(
+            originalJob.WorkspaceDirectory,
+            "input",
+            CalculationWorkspacePaths.JobCoordinatesFileName);
+        if (File.Exists(sourceCoordinatePath))
+        {
+            File.Copy(
+                sourceCoordinatePath,
+                Path.Combine(
+                    _workspace.GetInputDirectory(stabilityJobId),
+                    CalculationWorkspacePaths.JobCoordinatesFileName),
+                true);
+        }
 
         CalculationJob stabilityJob = new CalculationJob();
         stabilityJob.JobId = stabilityJobId;
@@ -293,6 +306,10 @@ public sealed class GaussianWavefunctionStabilityCheckSkill
             adapter.BuildExecutionContext(
                 stabilityJob,
                 stabilityJob.Spec);
+        await SaveParameterAuditAsync(
+            stabilityJob,
+            adapter,
+            cancellationToken);
 
         await _repository.SaveJobAsync(
             stabilityJob,
@@ -347,8 +364,100 @@ public sealed class GaussianWavefunctionStabilityCheckSkill
         stabilityResult.TargetMultiplicity =
             originalJob.Spec.TargetMultiplicity;
         ApplyStabilityResult(checkResult, stabilityResult);
+        await SaveStabilityEvidenceAsync(
+            stabilityJob,
+            adapter,
+            stabilityResult,
+            cancellationToken);
         checkResult.CompletedAt = DateTimeOffset.UtcNow;
         return checkResult;
+    }
+
+    private async Task SaveParameterAuditAsync(
+        CalculationJob job,
+        IQuantumProgramAdapter adapter,
+        CancellationToken cancellationToken)
+    {
+        CalculationParameterAudit audit =
+            new CalculationParameterAudit();
+        audit.JobId = job.JobId;
+        audit.Engine = job.Spec.Program;
+        audit.TaskType = job.Spec.TaskType;
+        audit.ProgramKeywords =
+            new List<ProgramParameterTranslation>(
+                adapter.GetParameterTranslations(job.Spec));
+        await _repository.SaveParameterAuditAsync(
+            audit,
+            cancellationToken);
+    }
+
+    private async Task SaveStabilityEvidenceAsync(
+        CalculationJob job,
+        IQuantumProgramAdapter adapter,
+        WavefunctionStabilityResult stability,
+        CancellationToken cancellationToken)
+    {
+        bool normalTermination =
+            job.State == CalculationJobState.Completed;
+        CalculationResult result = new CalculationResult();
+        result.JobId = job.JobId;
+        result.Program = job.Spec.Program;
+        result.Method = job.Spec.Method;
+        result.Basis = job.Spec.Basis;
+        result.Charge = job.Spec.Charge;
+        result.Multiplicity = job.Spec.Multiplicity;
+        result.NormalTermination = normalTermination;
+        result.OutputFilePath = job.OutputFilePath;
+        CalculationArtifactDiscoveryContext context =
+            new CalculationArtifactDiscoveryContext();
+        context.Job = job;
+        context.Result = result;
+        result.Artifacts = CalculationArtifactCollector.Collect(
+            job.RunDirectory,
+            adapter.GetArtifactPatterns(context));
+        await _repository.SaveResultAsync(
+            result,
+            cancellationToken);
+
+        CalculationValidationReport validation =
+            new CalculationValidationReport();
+        validation.Passed = normalTermination
+            && stability.Status
+                != WavefunctionStabilityStatus.NotPerformed;
+        validation.Status = validation.Passed
+            ? CalculationValidationStatus.Passed
+            : CalculationValidationStatus.Failed;
+        validation.Summary = validation.Passed
+            ? "稳定性检查正常终止并解析到结果。"
+            : "稳定性检查未正常终止或没有解析到结果。";
+        validation.ValidatorName =
+            "GaussianWavefunctionStabilityCheckSkill";
+        validation.ValidatedAt = DateTimeOffset.UtcNow;
+        validation.Checks.Add(new CalculationValidationCheck
+        {
+            Code = "stability.normal-termination",
+            Description = "Gaussian 正常终止",
+            Passed = normalTermination,
+            Requirement = CalculationValidationRequirement.Required,
+            Scope = CalculationValidationScope.Other,
+            ExpectedValue = "true",
+            ActualValue = normalTermination.ToString()
+        });
+        validation.Checks.Add(new CalculationValidationCheck
+        {
+            Code = "stability.result-present",
+            Description = "解析到波函数稳定性结果",
+            Passed = stability.Status
+                != WavefunctionStabilityStatus.NotPerformed,
+            Requirement = CalculationValidationRequirement.Required,
+            Scope = CalculationValidationScope.Other,
+            ExpectedValue = "performed",
+            ActualValue = stability.Status.ToString()
+        });
+        await _repository.SaveValidationAsync(
+            validation,
+            job.JobId,
+            cancellationToken);
     }
 
     private static void ApplyStabilityResult(

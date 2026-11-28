@@ -153,7 +153,7 @@ public sealed class CalculationResultExtractionWorkflowSkill : ISkill
         return taskResult;
     }
 
-    private static async Task<TaskResult>
+    private async Task<TaskResult>
         ExtractOptimizationAsync(
             TaskRequest request,
             CalculationSubmissionSkillResult submission,
@@ -201,6 +201,12 @@ public sealed class CalculationResultExtractionWorkflowSkill : ISkill
         result.Artifacts = CalculationArtifactCollector.Collect(
             job.RunDirectory,
             artifactPatterns);
+        artifactResult.Artifacts =
+            new List<CalculationArtifactDescriptor>(
+                result.Artifacts);
+        await _repository.SaveResultAsync(
+            artifactResult,
+            cancellationToken);
 
         CalculationResultExtractionResult extractionResult =
             new CalculationResultExtractionResult();
@@ -215,7 +221,7 @@ public sealed class CalculationResultExtractionWorkflowSkill : ISkill
         return taskResult;
     }
 
-    private static async Task<TaskResult>
+    private async Task<TaskResult>
         ExtractTddftAsync(
             TaskRequest request,
             CalculationSubmissionSkillResult submission,
@@ -256,6 +262,12 @@ public sealed class CalculationResultExtractionWorkflowSkill : ISkill
         result.Artifacts = CalculationArtifactCollector.Collect(
             job.RunDirectory,
             adapter.GetArtifactPatterns(artifactContext));
+        artifactResult.Energy = result.GroundStateEnergy;
+        artifactResult.Artifacts = new List<CalculationArtifactDescriptor>(
+            result.Artifacts);
+        await _repository.SaveResultAsync(
+            artifactResult,
+            cancellationToken);
 
         CalculationResultExtractionResult extractionResult =
             new CalculationResultExtractionResult();
@@ -270,7 +282,7 @@ public sealed class CalculationResultExtractionWorkflowSkill : ISkill
         return taskResult;
     }
 
-    private static async Task<TaskResult>
+    private async Task<TaskResult>
         ExtractOptimizationFrequencyAsync(
             TaskRequest request,
             CalculationSubmissionSkillResult submission,
@@ -346,6 +358,11 @@ public sealed class CalculationResultExtractionWorkflowSkill : ISkill
         frequencyResult.Artifacts =
             new List<CalculationArtifactDescriptor>(
                 artifacts);
+        artifactResult.Artifacts =
+            new List<CalculationArtifactDescriptor>(artifacts);
+        await _repository.SaveResultAsync(
+            artifactResult,
+            cancellationToken);
 
         CalculationResultExtractionResult extractionResult =
             new CalculationResultExtractionResult();

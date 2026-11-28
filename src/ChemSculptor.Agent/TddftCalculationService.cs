@@ -176,16 +176,30 @@ public sealed class TddftCalculationService
 
             TddftSinglePointCalculationSkillResult?
                 skillResult = ExtractSkillResult(workflowRun);
+            CalculationValidationReport? validation =
+                skillResult?.Result == null
+                    ? null
+                    : BuildValidationReport(skillResult.Result);
             bool succeeded =
                 workflowRun.State == WorkflowState.Passed
                 && skillResult != null
                 && skillResult.Passed
-                && skillResult.Result != null;
+                && skillResult.Result != null
+                && validation != null
+                && validation.Passed;
 
             job.State = succeeded
                 ? CalculationJobState.Validated
                 : CalculationJobState.Failed;
             job.CompletedAt = DateTimeOffset.UtcNow;
+            if (validation != null)
+            {
+                await _repository.SaveValidationAsync(
+                    validation,
+                    jobId,
+                    cancellationToken);
+            }
+
             await _repository.SaveJobAsync(
                 job,
                 cancellationToken);
@@ -263,6 +277,51 @@ public sealed class TddftCalculationService
             TddftSinglePointCalculationSkillResult>(
                 task.Output,
                 CreateJsonOptions());
+    }
+
+    private static CalculationValidationReport BuildValidationReport(
+        TddftCalculationResult calculation)
+    {
+        bool normalTermination = calculation.NormalTermination;
+        bool excitedStatesFound = calculation.ExcitedStates.Count > 0;
+        CalculationValidationReport report =
+            new CalculationValidationReport();
+        report.Passed = normalTermination && excitedStatesFound;
+        report.Status = report.Passed
+            ? CalculationValidationStatus.Passed
+            : CalculationValidationStatus.Failed;
+        report.Summary = report.Passed
+            ? "TDDFT 正常终止并解析到激发态。"
+            : "TDDFT 未正常终止或没有解析到激发态。";
+        report.ValidatorName = "TddftCalculationService";
+        report.ValidatedAt = DateTimeOffset.UtcNow;
+        report.Checks.Add(new CalculationValidationCheck
+        {
+            Code = "tddft.normal-termination",
+            Description = "Gaussian 正常终止",
+            Passed = normalTermination,
+            Requirement = CalculationValidationRequirement.Required,
+            Scope = CalculationValidationScope.Other,
+            ExpectedValue = "true",
+            ActualValue = normalTermination.ToString(),
+            Message = normalTermination
+                ? string.Empty
+                : "输出没有显示正常终止。"
+        });
+        report.Checks.Add(new CalculationValidationCheck
+        {
+            Code = "tddft.excited-states",
+            Description = "解析到至少一个激发态",
+            Passed = excitedStatesFound,
+            Requirement = CalculationValidationRequirement.Required,
+            Scope = CalculationValidationScope.Other,
+            ExpectedValue = "> 0",
+            ActualValue = calculation.ExcitedStates.Count.ToString(),
+            Message = excitedStatesFound
+                ? string.Empty
+                : "没有解析到激发态。"
+        });
+        return report;
     }
 
     private async Task SaveParameterAuditAsync(

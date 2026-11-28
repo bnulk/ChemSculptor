@@ -295,6 +295,18 @@ public sealed class OptimizationRecoveryJobExecutionSkill : ISkill
             CalculationArtifactCollector.Collect(
                 recoveryJob.RunDirectory,
                 adapter.GetArtifactPatterns(artifactContext));
+        artifactResult.Artifacts =
+            new List<CalculationArtifactDescriptor>(
+                optimizationResult.Artifacts);
+        await _calculationRepository.SaveResultAsync(
+            artifactResult,
+            cancellationToken);
+        await _calculationRepository.SaveValidationAsync(
+            BuildRecoveryValidation(
+                optimizationResult,
+                null),
+            recoveryJob.JobId,
+            cancellationToken);
 
         await _calculationRepository.SaveJobAsync(
             recoveryJob,
@@ -307,6 +319,51 @@ public sealed class OptimizationRecoveryJobExecutionSkill : ISkill
             ? "优化派生恢复作业已完成。"
             : "优化派生作业已结束，但没有正常终止。";
         return result;
+    }
+
+    private static CalculationValidationReport
+        BuildRecoveryValidation(
+            OptimizationResult optimization,
+            FrequencyAnalysisResult? frequency)
+    {
+        CalculationValidationReport validation =
+            new CalculationValidationReport();
+        validation.Passed = optimization.NormalTermination
+            && (frequency == null || frequency.NormalTermination);
+        validation.Status = validation.Passed
+            ? CalculationValidationStatus.Passed
+            : CalculationValidationStatus.Failed;
+        validation.Summary = validation.Passed
+            ? "优化恢复作业正常终止。"
+            : "优化恢复作业没有正常终止。";
+        validation.ValidatorName =
+            "OptimizationRecoveryJobExecutionSkill";
+        validation.ValidatedAt = DateTimeOffset.UtcNow;
+        validation.Checks.Add(new CalculationValidationCheck
+        {
+            Code = "recovery.optimization.normal-termination",
+            Description = "优化恢复作业正常终止",
+            Passed = optimization.NormalTermination,
+            Requirement = CalculationValidationRequirement.Required,
+            Scope = CalculationValidationScope.Other,
+            ExpectedValue = "true",
+            ActualValue = optimization.NormalTermination.ToString()
+        });
+        if (frequency != null)
+        {
+            validation.Checks.Add(new CalculationValidationCheck
+            {
+                Code = "recovery.frequency.normal-termination",
+                Description = "恢复后的振动分析正常终止",
+                Passed = frequency.NormalTermination,
+                Requirement = CalculationValidationRequirement.Required,
+                Scope = CalculationValidationScope.Other,
+                ExpectedValue = "true",
+                ActualValue = frequency.NormalTermination.ToString()
+            });
+        }
+
+        return validation;
     }
 
     private async Task MarkRecoveringAsync(

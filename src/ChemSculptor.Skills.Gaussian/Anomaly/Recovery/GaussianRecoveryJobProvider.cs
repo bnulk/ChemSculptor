@@ -198,6 +198,7 @@ public sealed class GaussianRecoveryJobProvider
         }
 
         File.Copy(inputPath, runInputPath, true);
+        CopySourceCoordinates(sourceJob, recoveryJobId);
 
         string rootWorkflowId = ResolveRootWorkflowId(sourceJob);
         int attemptNumber = sourceJob.AttemptNumber + 1;
@@ -226,6 +227,10 @@ public sealed class GaussianRecoveryJobProvider
         recoveryJob.InputFilePath = runInputPath;
         recoveryJob.OutputFilePath = outputPath;
 
+        await SaveParameterAuditAsync(
+            recoveryJob,
+            adapter,
+            cancellationToken);
         await _repository.SaveJobAsync(
             recoveryJob,
             cancellationToken);
@@ -310,6 +315,7 @@ public sealed class GaussianRecoveryJobProvider
         }
 
         File.Copy(inputPath, runInputPath, true);
+        CopySourceCoordinates(sourceJob, recoveryJobId);
 
         string rootWorkflowId = ResolveRootWorkflowId(sourceJob);
         int attemptNumber = sourceJob.AttemptNumber + 1;
@@ -338,6 +344,10 @@ public sealed class GaussianRecoveryJobProvider
         recoveryJob.InputFilePath = runInputPath;
         recoveryJob.OutputFilePath = outputPath;
 
+        await SaveParameterAuditAsync(
+            recoveryJob,
+            adapter,
+            cancellationToken);
         await _repository.SaveJobAsync(
             recoveryJob,
             cancellationToken);
@@ -544,6 +554,45 @@ public sealed class GaussianRecoveryJobProvider
         }
 
         return false;
+    }
+
+    private void CopySourceCoordinates(
+        CalculationJob sourceJob,
+        string targetJobId)
+    {
+        string sourceCoordinatePath = Path.Combine(
+            sourceJob.WorkspaceDirectory,
+            "input",
+            CalculationWorkspacePaths.JobCoordinatesFileName);
+        if (!File.Exists(sourceCoordinatePath))
+        {
+            return;
+        }
+
+        File.Copy(
+            sourceCoordinatePath,
+            Path.Combine(
+                _workspace.GetInputDirectory(targetJobId),
+                CalculationWorkspacePaths.JobCoordinatesFileName),
+            true);
+    }
+
+    private async Task SaveParameterAuditAsync(
+        CalculationJob job,
+        IQuantumProgramAdapter adapter,
+        CancellationToken cancellationToken)
+    {
+        CalculationParameterAudit audit =
+            new CalculationParameterAudit();
+        audit.JobId = job.JobId;
+        audit.Engine = job.Spec.Program;
+        audit.TaskType = job.Spec.TaskType;
+        audit.ProgramKeywords =
+            new List<ProgramParameterTranslation>(
+                adapter.GetParameterTranslations(job.Spec));
+        await _repository.SaveParameterAuditAsync(
+            audit,
+            cancellationToken);
     }
 
     private static string ResolveSourceInputPath(

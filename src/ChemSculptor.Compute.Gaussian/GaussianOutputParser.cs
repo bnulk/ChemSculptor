@@ -440,11 +440,7 @@ public sealed class GaussianOutputParser
                 new GaussianOptimizationConvergence();
         }
 
-        if (output.FinalConvergence == null)
-        {
-            output.FinalConvergence = step.Convergence;
-        }
-
+        output.FinalConvergence = step.Convergence;
         return step.Convergence;
     }
 

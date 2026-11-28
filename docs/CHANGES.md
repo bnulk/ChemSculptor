@@ -4,6 +4,129 @@
 > 版本规则：`MAJOR.MINOR.PATCH`。新增功能 +1 MINOR；修复问题 +1 PATCH；架构性大改动 +1 MAJOR。
 
 ---
+## v0.88.0（2026-11-29）：真实长链路验收与档案证据补全
+
+### 版本
+
+- 当前版本：`0.88.0`
+- 日期：`2026-11-29`
+- 版本类型：真实验收与证据完整性修复
+
+### 改动目的
+
+完成全过程计算档案包第 16 步。使用真实 Gaussian 16 执行
+`opt freq → TDDFT → NTO` 长链路，核对自动账本、因果关系、产物发现、
+完整文件清单、SHA-256、报告和成果包。
+
+同时补全真实验收暴露出的持久化证据缺口，避免测试用手工账本或手工清单
+掩盖生产链缺失。
+
+### 生产链修复
+
+```text
+通用输入准备保存 input/molecule.xyz
+优化、优化频率和 TDDFT 结果提取保存 results/result.json
+TDDFT 单点计算保存 validation.json
+NTO 派生作业复制源几何到 input/molecule.xyz
+NTO 派生作业保存 parameters.json、result.json 和 validation.json
+NTO 成功作业状态由 Completed 提升为 Validated
+稳定性检查作业保存坐标、参数审计、结果和验证
+优化恢复作业保存坐标、参数审计、结果和验证
+恢复后频率作业保存坐标、参数审计、结果和验证
+Gaussian 最终收敛表始终指向最新收敛块
+优化 StepCount 使用实际轨迹数和 LastStepNumber 的最大值
+优化收敛结果由四项收敛标志统一汇总
+```
+
+### 真实 H2O 长链路
+
+```text
+链路：opt freq → TDDFT（3 个激发态）→ NTO（状态 1、状态 3）
+阶段：01-optimization-frequency、02-tddft、03-nto
+作业：4 个
+文件：43 个
+总字节：5,448,305
+PackageId：package-dc11d6ae875565582435355e17d1d156
+状态：Partial
+```
+
+验收方式：
+
+```text
+真实 Gaussian 16 执行
+真实 ICalculationRepository 自动登记根工作流账本
+真实 FileCalculationWorkflowInventoryRepository 枚举作业
+真实 FileCalculationWorkflowCausalityRepository 构建因果图
+真实 FileCalculationWorkflowArtifactDiscoveryRepository 发现产物
+真实 FileCalculationWorkflowArtifactManifestRepository 计算 SHA-256
+真实 ReportEvidenceSnapshotBuilder 构建证据快照
+真实领域章节提供者生成几何、振动、TDDFT、NTO 章节
+真实 ReportPackageAssembler 原子组装目录包和 ZIP
+```
+
+测试不再手工创建账本、文件清单或文件摘要。
+
+### 科学数字追溯
+
+测试对报告中间表示执行以下断言：
+
+```text
+各阶段结果和领域章节中的科学数值行都有非空证据引用
+每个 IsScientificClaim 内容块都有非空证据引用
+每个引用都有稳定 EvidenceId
+优化、振动、TDDFT、NTO 领域章节全部存在
+每个作业都有 result.json、validation.json、parameters.json
+包内每个文件的长度和 SHA-256 与服务器清单一致
+```
+
+### 真实 O2 稳定性修正证据
+
+```text
+根工作流：job-2a45797e663e4ea1acbc5857debad08d
+阶段：4
+作业尝试：5
+稳定性修正作业：job-aba46de20036455caeeb7f6e14d757e4
+修正计划：plan-2ddf98ef74c34bfeb7d1fb6cb3a5099f
+父作业：job-2a45797e663e4ea1acbc5857debad08d
+尝试序号：1
+修正后稳定性：Stable
+最终多重度：3
+因果边：JobRecoveryOfJob
+因果图问题：0
+成果包：real-o2-stability
+PackageId：package-e61bdcf819879b0c4d1ee7b0cbc3c30b
+文件：48 个
+总字节：5,053,586
+包状态：Partial
+报告中同时出现 Unstable、Stable、修正作业和父作业
+```
+
+### 验证结果
+
+```text
+Release 构建：0 警告，0 错误
+Core 测试：396/396 通过
+真实 Gaussian H2O 长链路：1/1 通过
+真实 Gaussian O2 稳定性修正：1/1 通过
+```
+
+### 当前验收边界
+
+```text
+H2O 长链路没有调用科学数据归档，因此没有 ResultId
+H2O 包状态为 Partial，证据问题仅 evidence.result-id.missing
+O2 修正链也没有调用科学数据归档，因此包状态同为 Partial
+两个报告都明确标记科学结论不完整
+不把 Partial 包宣称为 Complete 科学成果包
+真实 HTTP 客户端点击保存不在本次自动化测试内
+```
+
+### 教程
+
+```text
+docs/Tutorials/Calculation-Run-Archive-Step-16-Real-Long-Chain-Acceptance-Tutorial.md
+```
+---
 
 ## v0.87.0（2026-11-29）：全过程成果包测试矩阵
 

@@ -120,14 +120,9 @@ public sealed class GaussianResultTranslator
         result.NormalTermination = gaussianOutput.NormalTermination;
         result.FinalEnergy = gaussianOutput.Energy;
         result.EnergyUnit = "Hartree";
-        result.StepCount =
-            gaussianOutput.LastStepNumber.GetValueOrDefault();
-
-        if (result.StepCount == 0)
-        {
-            result.StepCount =
-                gaussianOutput.OptimizationSteps.Count;
-        }
+        result.StepCount = Math.Max(
+            gaussianOutput.OptimizationSteps.Count,
+            gaussianOutput.LastStepNumber.GetValueOrDefault());
 
         result.FinalGeometry =
             ResolveFinalGeometry(gaussianOutput);
@@ -217,6 +212,18 @@ public sealed class GaussianResultTranslator
             source.RmsDisplacementConverged;
         convergence.RmsDisplacementThreshold =
             source.RmsDisplacementThreshold;
+        bool?[] flags =
+        {
+            convergence.MaximumForceConverged,
+            convergence.RmsForceConverged,
+            convergence.MaximumDisplacementConverged,
+            convergence.RmsDisplacementConverged
+        };
+        if (flags.All(flag => flag.HasValue))
+        {
+            convergence.Converged = flags.All(flag => flag!.Value);
+        }
+
         return convergence;
     }
 

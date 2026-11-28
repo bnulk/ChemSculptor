@@ -1841,3 +1841,99 @@ NTO
 ### 32.4 后续
 
 真实 Gaussian 氧气优化、吸收光谱和多状态 NTO 长流程验收属于第 16 步。
+
+## 33. 第 16 步实现状态
+
+第 16 步“真实长流程验收和文档同步”已经执行。
+
+### 33.1 真实 H2O 长链路
+
+```text
+程序：Gaussian 16
+链路：opt freq → TDDFT → NTO
+阶段：optimization-frequency、tddft、nto
+作业：4
+文件：43
+总字节：5,448,305
+PackageId：package-dc11d6ae875565582435355e17d1d156
+档案状态：Partial
+```
+
+真实验收同时证明：
+
+```text
+根工作流账本由计算仓储自动登记
+TDDFT 和 NTO 作业进入同一根工作流
+NTO 状态 1 和状态 3 各自生成独立派生作业
+产物发现快照完成且无必要文件缺失
+服务端完整清单完成且 SHA-256 全部通过
+正式目录包和 ZIP 均成功生成
+每个作业都有 result.json、validation.json 和 parameters.json
+报告科学数值行和科学陈述都有证据引用
+```
+
+### 33.2 真实 O2 稳定性修正链路
+
+```text
+阶段：optimization、wavefunction-stability、stability-correction、frequency
+作业尝试：5
+修正作业父标识：原优化作业
+修正尝试序号：1
+修正计划标识：非空
+因果关系：JobRecoveryOfJob
+因果问题：0
+修正后稳定性：Stable
+最终多重度：3
+成果包：real-o2-stability
+PackageId：package-e61bdcf819879b0c4d1ee7b0cbc3c30b
+文件：48
+总字节：5,053,586
+档案状态：Partial
+```
+
+该验收证明失败、稳定性检查、修正作业和复测阶段没有被折叠成“最后一个作业”。
+O2 报告同时展示 `Unstable`、`Stable`、修正作业和父作业。
+
+### 33.3 自动证据补全
+
+真实运行暴露并修复了以下持久化缺口：
+
+```text
+优化、优化频率、TDDFT 和 NTO 作业保存 input/molecule.xyz
+优化、opt freq、TDDFT 和 NTO 提取保存 results/result.json
+稳定性检查、优化恢复和恢复后频率作业保存坐标与参数审计
+TDDFT、NTO、稳定性检查和恢复作业保存 validation.json
+NTO 保存 parameters.json
+NTO 成功作业状态为 Validated
+```
+
+因此第 16 步测试不再人工创建账本、产物清单或 SHA-256。
+
+### 33.4 档案状态解释
+
+H2O 长链路没有调用科学数据归档，因此：
+
+```text
+ScientificResult 不存在
+ResultId 为空
+证据快照问题仅 evidence.result-id.missing
+报告是“计算历史报告”
+科学结论区明确标记为不完整
+包完整性为 Partial
+```
+
+这不表示执行证据缺失。全部计算作业、结果、验证、参数审计和文件清单
+仍然完整存在。若需要 `Complete`，必须产生并关联真实 `ScientificResult`。
+
+O2 修正链也没有调用科学数据归档，因此 O2 包同样是 Partial。
+其报告明确区分初始不稳定、修正作业、修正后稳定和最终频率阶段。
+
+### 33.5 验收边界
+
+```text
+不修改 manifest、checksums 或目录结构
+不把科学成果缺失写成最终科学结论
+不宣称 H2O 包或 O2 包为 Complete
+不宣称真实 GUI 点击保存已经自动化验收
+不省略 O2 修正包的科学成果缺失状态
+```

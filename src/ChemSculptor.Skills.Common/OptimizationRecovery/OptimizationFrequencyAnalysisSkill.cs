@@ -238,6 +238,19 @@ public sealed class OptimizationFrequencyAnalysisSkill : ISkill
             sourceCheckpointPath,
             runCheckpointPath,
             true);
+        string sourceCoordinatePath = Path.Combine(
+            finalJob.WorkspaceDirectory,
+            "input",
+            CalculationWorkspacePaths.JobCoordinatesFileName);
+        if (File.Exists(sourceCoordinatePath))
+        {
+            File.Copy(
+                sourceCoordinatePath,
+                Path.Combine(
+                    _workspace.GetInputDirectory(frequencyJobId),
+                    CalculationWorkspacePaths.JobCoordinatesFileName),
+                true);
+        }
 
         CalculationJob frequencyJob = new CalculationJob();
         frequencyJob.JobId = frequencyJobId;
@@ -262,6 +275,11 @@ public sealed class OptimizationFrequencyAnalysisSkill : ISkill
         frequencyJob.OutputFilePath = outputPath;
         frequencyJob.StartedAt = DateTimeOffset.UtcNow;
 
+        await SaveParameterAuditAsync(
+            frequencyJob,
+            frequencySpec,
+            adapter,
+            cancellationToken);
         await _repository.SaveJobAsync(
             frequencyJob,
             cancellationToken);
@@ -322,7 +340,64 @@ public sealed class OptimizationFrequencyAnalysisSkill : ISkill
         result.Artifacts = CalculationArtifactCollector.Collect(
             frequencyJob.RunDirectory,
             adapter.GetArtifactPatterns(artifactContext));
+        artifactResult.Artifacts =
+            new List<CalculationArtifactDescriptor>(
+                result.Artifacts);
+        await _repository.SaveResultAsync(
+            artifactResult,
+            cancellationToken);
+        await _repository.SaveValidationAsync(
+            BuildFrequencyValidation(result),
+            frequencyJobId,
+            cancellationToken);
         return result;
+    }
+
+    private async Task SaveParameterAuditAsync(
+        CalculationJob job,
+        CalculationSpec spec,
+        IQuantumProgramAdapter adapter,
+        CancellationToken cancellationToken)
+    {
+        CalculationParameterAudit audit =
+            new CalculationParameterAudit();
+        audit.JobId = job.JobId;
+        audit.Engine = spec.Program;
+        audit.TaskType = spec.TaskType;
+        audit.ProgramKeywords =
+            new List<ProgramParameterTranslation>(
+                adapter.GetParameterTranslations(spec));
+        await _repository.SaveParameterAuditAsync(
+            audit,
+            cancellationToken);
+    }
+
+    private static CalculationValidationReport
+        BuildFrequencyValidation(FrequencyAnalysisResult result)
+    {
+        CalculationValidationReport validation =
+            new CalculationValidationReport();
+        validation.Passed = result.NormalTermination;
+        validation.Status = validation.Passed
+            ? CalculationValidationStatus.Passed
+            : CalculationValidationStatus.Failed;
+        validation.Summary = validation.Passed
+            ? "振动分析正常终止。"
+            : "振动分析没有正常终止。";
+        validation.ValidatorName =
+            "OptimizationFrequencyAnalysisSkill";
+        validation.ValidatedAt = DateTimeOffset.UtcNow;
+        validation.Checks.Add(new CalculationValidationCheck
+        {
+            Code = "frequency.normal-termination",
+            Description = "Gaussian 正常终止",
+            Passed = result.NormalTermination,
+            Requirement = CalculationValidationRequirement.Required,
+            Scope = CalculationValidationScope.Other,
+            ExpectedValue = "true",
+            ActualValue = result.NormalTermination.ToString()
+        });
+        return validation;
     }
 
     private static CalculationSpec CloneForFrequency(

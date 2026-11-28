@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-全过程计算档案包第 15 步已完成。
+全过程计算档案包第 16 步已完成，16 步计划全部收口。
 
 ```text
 已冻结 Calculation Run Archive Package 规范
@@ -299,6 +299,37 @@ Api 创建响应新增 StageCount、JobCount、VerifiedFileCount
 本阶段不修改归档格式、API 或客户端行为
 ```
 
+第 16 步真实长流程验收已完成：
+
+```text
+真实 Gaussian 16 H2O：opt freq → TDDFT → NTO
+阶段：01-optimization-frequency、02-tddft、03-nto
+作业：4 个
+文件：43 个
+总字节：5,448,305
+PackageId：package-dc11d6ae875565582435355e17d1d156
+自动账本、因果图、产物发现、完整清单和 SHA-256 全部真实执行
+测试不再手工构造账本或文件清单
+报告包含几何优化、振动分析、TDDFT 和 NTO 专业章节
+各阶段结果和领域科学数值行都有证据引用
+包内每个文件长度和 SHA-256 与服务器清单一致
+真实 O2 稳定性修正保留 4 个阶段、5 个作业尝试
+修正作业带 ParentJobId、AttemptNumber=1、CorrectionPlanId
+O2 因果图包含 JobRecoveryOfJob 边，问题数 0
+O2 包 real-o2-stability 成功组装，包含 48 个文件和 5 个作业
+O2 报告同时展示 Unstable、Stable、修正作业和父作业
+```
+
+第 16 步验收边界：
+
+```text
+H2O 链路没有调用科学数据归档，缺少 ScientificResult/ResultId
+快照只有 evidence.result-id.missing 一条问题
+报告明确为“计算历史报告”，科学结论部分标记不完整
+成果包状态为 Partial，不是 Complete
+O2 包状态同样为 Partial，原因是未归档 ScientificResult
+真实 GUI 点击保存和真实 HTTP 下载未在本次自动化中执行
+```
 计算成果包与报告生成层第 0 步已完成。
 
 ```text
@@ -434,38 +465,32 @@ ORCA、原始关键词扩展和审批机制暂不实现
 联合优化频率已包含波函数稳定性矫正，虚频修正仍未实现
 NTO 当前只支持 Gaussian TDDFT 源结果
 当前会话没有 TDDFT 源时返回 NoTddftSource，不提交 NTO
-报告层已完成契约、范围、证据快照、通用章节和确定性 Markdown
+真实 H2O opt freq → TDDFT → NTO 长链路已经通过
+报告层已完成契约、范围、证据快照、通用/领域章节、确定性 Markdown 和成果包组装
 报告文档可以渲染为字节一致的 report.md
-报告层尚未复制文件或组装成果包
-报告层成果包清单当前只定义数据结构，不执行文件复制和包内清单生成
-Api 和 WinForms 尚未接入新报告层
-全过程档案第 1 至 15 步已完成
-当前保存仍以最新作业和最终科学点成果包为主
-作业清单已支持完整枚举和筛选
-科学成果、科学点、来源作业和运行目录的缺失关联审计已实现
-阶段与作业因果关系图已实现
-全过程产物发现快照、排除汇总和安全路径检查已实现
-全过程服务端完整文件清单、稳定 SHA-256 和包根目录双向复核已实现
+API 和 WinForms 已接入完整成果包流程
+全过程档案第 1 至 16 步全部完成
+当前保存入口以 RootWorkflowId 为唯一包入口
+作业清单、阶段/作业因果关系、产物发现和完整 SHA-256 清单均已实现
 全过程报告证据快照、来源指纹和确定性快照摘要已实现
-全过程通用报告章节提供者、章节组合器和领域无关性测试已实现
-全过程确定性 Markdown 渲染、报告结构和证据引用审计已实现
-全过程领域章节提供者和独立领域报告项目已实现
 全过程临时目录组装、原子目录切换、清单、校验和 ZIP 已实现
 全过程成果包 API、PackageId/RootWorkflowId 查询和下载入口已实现
 WinForms 完整包保存、ZIP/目录输出和进度显示已实现
 全过程成果包矩阵测试、根隔离和重启重建测试已实现
-全过程文件复制、成果包组装和客户端下载尚未实现
+第 16 步真实包证据完整但科学成果未归档，因此状态为 Partial
+O2 修正证据已进入独立成果包，包状态为 Partial
 ```
 
 ## 验证结果
 
 ```text
 Release 构建：0 警告，0 错误
-测试：395/395 通过
+测试：396/396 通过
 真实 Gaussian 16：3/3 通过
 真实 Gaussian opt freq：1/1 通过
 真实 Gaussian O2 稳定性修正：1/1 通过
 真实 Gaussian O2 振动解析：1/1 通过
+真实 Gaussian H2O opt freq → TDDFT → NTO：1/1 通过
 ```
 
 ## 尚未完成
@@ -476,23 +501,26 @@ Release 构建：0 警告，0 错误
 尚未实现吸收光谱专用异常恢复策略
 尚未验证真实吸收光谱科学摘要和成果包客户端闭环
 尚未实现联合优化频率虚频修正工作流
-尚未执行真实 Gaussian NTO 端到端验收
 尚未结构化解析 NTO 轨道占据数、轨道能量和图形文件
 尚未增加 NTO 结果专题科学数据归档
 尚未使用真实 Gaussian 验证冻结非氢原子的优化输入和位移检查
-尚未完成优化成果包下载和客户端科学摘要闭环
-尚未生成包内 manifest.json 与 checksums.sha256
-尚未实现全过程档案 API 和客户端下载
+尚未把 H2O 长链路结果归档为 ScientificResult 并提升包状态到 Complete
+
+尚未通过真实 GUI 点击和 HTTP 下载完成客户端闭环
 ```
 
 ## 下一步精确任务
 
-下一步精确任务：全过程档案第 15 步已完成，等待用户确认是否进入第 16 步。
+下一步精确任务：全过程档案第 16 步已完成，等待用户指定下一阶段。
 
 ```text
-第 16 步目标：执行真实长流程验收，使用真实 Gaussian 覆盖氧气优化、
-吸收光谱和多状态 NTO，验证下载包包含全部历史作业且根工作流不混合。
-当前第 15 步已完成，不在未确认前修改归档格式或科学结论。
+如需将 H2O 长链路从“计算历史报告”提升为“完整科学成果包”：
+1. 调用科学数据归档，产生 ScientificResult/ResultId
+2. 把 ResultId 写入 ReportPackageScope
+3. 重新构建快照、报告和成果包
+4. 验收状态从 Partial 提升为 Complete
+
+当前不自动扩展任务范围，不宣称未完成的科学闭环。
 ```
 
 历史阶段建议：
@@ -542,6 +570,27 @@ docs/CHANGES.md
 docs/HANDOFF.md
 ```
 
+## 本次全过程档案第 16 步关联文件
+
+```text
+tests/ChemSculptor.Core.Tests/RealLongChainArchiveTests.cs
+tests/ChemSculptor.Core.Tests/OptimizationStabilityRealGaussianTests.cs
+src/ChemSculptor.Compute.Gaussian/GaussianOutputParser.cs
+src/ChemSculptor.Compute.Gaussian/GaussianResultTranslator.cs
+src/ChemSculptor.Skills.Common/CalculationWorkflow/CalculationInputPreparationSkill.cs
+src/ChemSculptor.Skills.Common/CalculationWorkflow/CalculationResultExtractionWorkflowSkill.cs
+src/ChemSculptor.Skills.Common/NtoCalculation/NtoTransitionCalculationSkill.cs
+src/ChemSculptor.Skills.Common/OptimizationRecovery/OptimizationFrequencyAnalysisSkill.cs
+src/ChemSculptor.Skills.Common/OptimizationRecovery/OptimizationRecoveryJobExecutionSkill.cs
+src/ChemSculptor.Skills.Gaussian/Anomaly/Recovery/GaussianRecoveryJobProvider.cs
+src/ChemSculptor.Skills.Gaussian/Anomaly/WavefunctionStability/GaussianWavefunctionStabilityCheckSkill.cs
+src/ChemSculptor.Agent/TddftCalculationService.cs
+docs/Tutorials/Calculation-Run-Archive-Step-16-Real-Long-Chain-Acceptance-Tutorial.md
+docs/Calculation-Run-Archive-Package-Spec.md
+docs/CHANGES.md
+docs/PROJECT_STATE.md
+docs/HANDOFF.md
+```
 ## 本次全过程档案第 15 步关联文件
 
 ```text

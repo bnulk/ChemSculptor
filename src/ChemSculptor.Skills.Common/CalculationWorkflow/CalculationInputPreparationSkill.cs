@@ -121,6 +121,13 @@ public sealed class CalculationInputPreparationSkill
 
         EnsureParentDirectory(request.InputFilePath);
         EnsureParentDirectory(request.RunInputFilePath);
+        string coordinatePath = Path.Combine(
+            Path.GetDirectoryName(request.InputFilePath) ?? string.Empty,
+            CalculationWorkspacePaths.JobCoordinatesFileName);
+        await File.WriteAllTextAsync(
+            coordinatePath,
+            request.CoordinateText,
+            cancellationToken);
 
         await adapter.WriteInputAsync(
             request.Spec,
