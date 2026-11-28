@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-全过程计算档案包第 14 步已完成。
+全过程计算档案包第 15 步已完成。
 
 ```text
 已冻结 Calculation Run Archive Package 规范
@@ -281,6 +281,24 @@ Api 创建响应新增 StageCount、JobCount、VerifiedFileCount
 本阶段不改变服务器归档格式或科学结论
 ```
 
+第 15 步完整测试矩阵已完成：
+
+```text
+新增 CalculationRunArchiveMatrixTests
+使用真实证据快照构建器、通用章节组合器和成果包组装器
+覆盖单点单作业和根隔离
+覆盖吸收光谱优化 + TDDFT 多历史作业
+覆盖失败作业、稳定性修正、优化频率和多状态 NTO
+覆盖必要文件缺失导致组装失败
+覆盖服务重启后的快照和包文件集合重建
+覆盖重复保存和根工作流隔离
+单点包只包含一个作业
+吸收光谱包包含多个历史作业
+两个包均未混入其他根工作流
+新增 6 项矩阵测试
+本阶段不修改归档格式、API 或客户端行为
+```
+
 计算成果包与报告生成层第 0 步已完成。
 
 ```text
@@ -421,7 +439,7 @@ NTO 当前只支持 Gaussian TDDFT 源结果
 报告层尚未复制文件或组装成果包
 报告层成果包清单当前只定义数据结构，不执行文件复制和包内清单生成
 Api 和 WinForms 尚未接入新报告层
-全过程档案第 1 至 14 步已完成
+全过程档案第 1 至 15 步已完成
 当前保存仍以最新作业和最终科学点成果包为主
 作业清单已支持完整枚举和筛选
 科学成果、科学点、来源作业和运行目录的缺失关联审计已实现
@@ -435,6 +453,7 @@ Api 和 WinForms 尚未接入新报告层
 全过程临时目录组装、原子目录切换、清单、校验和 ZIP 已实现
 全过程成果包 API、PackageId/RootWorkflowId 查询和下载入口已实现
 WinForms 完整包保存、ZIP/目录输出和进度显示已实现
+全过程成果包矩阵测试、根隔离和重启重建测试已实现
 全过程文件复制、成果包组装和客户端下载尚未实现
 ```
 
@@ -442,7 +461,7 @@ WinForms 完整包保存、ZIP/目录输出和进度显示已实现
 
 ```text
 Release 构建：0 警告，0 错误
-测试：389/389 通过
+测试：395/395 通过
 真实 Gaussian 16：3/3 通过
 真实 Gaussian opt freq：1/1 通过
 真实 Gaussian O2 稳定性修正：1/1 通过
@@ -468,12 +487,12 @@ Release 构建：0 警告，0 错误
 
 ## 下一步精确任务
 
-下一步精确任务：全过程档案第 14 步已完成，等待用户确认是否进入第 15 步。
+下一步精确任务：全过程档案第 15 步已完成，等待用户确认是否进入第 16 步。
 
 ```text
-第 15 步目标：建立完整测试矩阵，覆盖单点、优化、opt freq、吸收光谱和
-NTO 的成果包创建、查询、清单、文件下载、ZIP 下载和客户端保存。
-当前第 14 步已完成，不在未确认前修改归档格式或科学结论。
+第 16 步目标：执行真实长流程验收，使用真实 Gaussian 覆盖氧气优化、
+吸收光谱和多状态 NTO，验证下载包包含全部历史作业且根工作流不混合。
+当前第 15 步已完成，不在未确认前修改归档格式或科学结论。
 ```
 
 历史阶段建议：
@@ -520,6 +539,17 @@ conversation.txt 是客户端会话记录
 ```text
 docs/PROJECT_STATE.md
 docs/CHANGES.md
+docs/HANDOFF.md
+```
+
+## 本次全过程档案第 15 步关联文件
+
+```text
+tests/ChemSculptor.Core.Tests/CalculationRunArchiveMatrixTests.cs
+docs/Tutorials/Calculation-Run-Archive-Step-15-Test-Matrix-Tutorial.md
+docs/Calculation-Run-Archive-Package-Spec.md
+docs/CHANGES.md
+docs/PROJECT_STATE.md
 docs/HANDOFF.md
 ```
 

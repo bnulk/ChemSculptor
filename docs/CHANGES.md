@@ -5,6 +5,86 @@
 
 ---
 
+## v0.87.0（2026-11-29）：全过程成果包测试矩阵
+
+### 版本
+
+- 当前版本：`0.87.0`
+- 日期：`2026-11-29`
+- 版本类型：测试与验收
+
+### 改动目的
+
+为全过程计算档案包建立完整测试矩阵，验证单点、优化、频率、吸收光谱、
+NTO、失败作业、稳定性修正、缺失文件、服务重启和重复保存场景。
+
+### 核心验收
+
+```text
+单点包只包含一个作业
+吸收光谱包包含优化和 TDDFT 多个历史作业
+两个包都完整
+两个包都不混入其他根工作流
+```
+
+### 新增测试
+
+```text
+tests/ChemSculptor.Core.Tests/CalculationRunArchiveMatrixTests.cs
+```
+
+覆盖：
+
+```text
+无派生作业
+多作业
+失败作业
+稳定性修正
+优化后频率
+吸收光谱
+多状态 NTO
+缺失文件
+服务重启
+重复保存
+```
+
+### 测试方式
+
+矩阵测试使用真实：
+
+```text
+ReportEvidenceSnapshotBuilder
+ReportSectionComposer
+ReportMarkdownRenderer
+ReportPackageAssembler
+```
+
+并使用两个根工作流的数据验证隔离。
+
+### 验证
+
+```text
+Release 构建：0 警告，0 错误
+Core 测试：395/395 通过
+新增矩阵测试：6/6 通过
+```
+
+### 边界
+
+```text
+不修改归档格式
+不修改 API
+不修改客户端保存流程
+不开始第 16 步
+```
+
+### 教程
+
+```text
+docs/Tutorials/Calculation-Run-Archive-Step-15-Test-Matrix-Tutorial.md
+```
+
+---
 ## v0.86.0（2026-11-29）：客户端完整成果包保存
 
 ### 版本
